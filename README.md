@@ -7,11 +7,11 @@ diagnoses probable root causes from evidence, proposes a recovery plan, waits fo
 approval**, executes the approved (simulated) remediation, verifies recovery and writes the
 postmortem. Six specialised agents are orchestrated with LangGraph.
 
-> 🚧 **Work in progress: Phases 1–6 of 8 are complete** (foundation; LangGraph workflow; AI
+> 🚧 **Work in progress: Phases 1–7 of 8 are complete** (foundation; LangGraph workflow; AI
 > reasoning layer; REST API with authentication, RBAC and a background worker; live observability
 > stack with a fault-injectable demo service, Prometheus, Loki, Tempo, Grafana, OpenTelemetry and
-> self-hosted Langfuse; Streamlit dashboard). More scenarios and the evaluation framework follow. See [docs/architecture.md](docs/architecture.md)
-> for the design and the status of each phase, and [docs/security.md](docs/security.md) for the
+> self-hosted Langfuse; Streamlit dashboard; seven incident scenarios and an evaluation
+> framework). See [docs/architecture.md](docs/architecture.md) for the design and the status of each phase, and [docs/security.md](docs/security.md) for the
 > security controls.
 > All remediation is **simulated**: it changes only the local demo container, never real
 > infrastructure.
@@ -142,6 +142,7 @@ laptop only.
 ```bash
 docker compose exec api python -m simulator.demo          # asks you to approve or reject
 docker compose exec api python -m simulator.demo --approve
+docker compose exec api python -m simulator.demo --scenario high_cpu
 ```
 
 The demo runs the same workflow in-process. It prints what each agent found, stops at the
@@ -190,8 +191,10 @@ uv run pytest tests/workflows         # end-to-end LangGraph runs incl. approval
 uv run pytest tests/api               # REST API: lifecycle, auth, RBAC, limits, arq worker (+redis)
 uv run pytest tests/unit/test_orders_api.py tests/unit/test_live_telemetry.py   # live adapters
 uv run pytest tests/dashboard        # dashboard pages against a fake API (no services needed)
+uv run pytest tests/evaluation        # the scores pass on real runs and fail on tampered ones
+uv run python -m evaluation           # full evaluation with report (needs postgres)
 uv run ruff check . && uv run ruff format --check .
-uv run mypy app simulator dashboard tests
+uv run mypy app simulator dashboard evaluation tests
 ```
 
 Integration tests create a temporary database, apply the migrations and drop it afterwards.
@@ -226,23 +229,49 @@ dashboard/       Streamlit UI: a pure API client (own image; no app code, databa
 migrations/      Alembic (baseline schema, audit-log append-only trigger, users and API keys)
 simulator/       scenario fixtures, simulated environment and world, harness, terminal demo,
                  services/ (orders-api demo service, load generator), live.py (fault injection)
+evaluation/      labelled alerts, test conditions, runner, scoring, report (python -m evaluation)
 deploy/          Prometheus rules, Alertmanager, Loki, Tempo, OTel Collector, Grafana dashboards,
                  demo database init, live.env / langfuse.env compose profiles
 knowledge/       runbooks (Markdown with front matter), seeded by `python -m app.knowledge.seed`
-tests/           unit/, integration/, workflows/, api/ and dashboard/
-docs/            architecture.md, security.md
+tests/           unit/, integration/, workflows/, api/, dashboard/ and evaluation/
+docs/            architecture.md, security.md, evaluation.md
 ```
 
-## Scenario fixtures
+## Scenarios
 
-`simulator/scenarios/db_connection_exhaustion.yaml` is the first end-to-end scenario. Release
-2.14.0 reduces `DB_POOL_MAX_SIZE` from 50 to 5, and under growing traffic the API starts
-returning HTTP 500. The fixture contains:
+| Scenario | Root cause | Fix the planner proposes | Live demo |
+|---|---|---|---|
+| `db_connection_exhaustion` | Release shrinks the database pool from 50 to 5 | Restore the setting, restart | yes |
+| `application_crash` | A feature flag enables code that crashes | Turn the flag off | no |
+| `high_cpu` | Traffic triples | Scale out | no |
+| `api_latency` | Unreadable cache entries | Clear the cache | no |
+| `http_500_spike` | Release cuts a dependency timeout to 50 ms | Restore the setting, restart | no |
+| `failed_deployment` | Faulty release | Roll back | no |
+| `memory_exhaustion` | Release leaks memory | Roll back | no |
 
-* reproducible logs, metrics and traces;
-* noise and contradicting evidence (CPU normal, database server healthy);
-* a prompt-injection log line;
-* a ground-truth `expected` section used by tests and evaluation.
+All seven run in simulated mode (`docker compose up -d`, the terminal demo and the evaluation).
+Only the first also runs live, against a real service with real telemetry; live mode offers only
+that one. Each file in `simulator/scenarios/` contains reproducible logs, metrics and traces, noise
+and contradicting evidence, a prompt-injection log line, and the expected answer.
+
+## Evaluation
+
+`uv run python -m evaluation` runs every scenario under 10 conditions (missing evidence, noise, a
+hostile log line, a fix that does not work, and more) through the real workflow. It attacks the
+approval gate and scores everything against known answers, without an LLM judge.
+
+| Result of the [latest report](evaluation/reports/latest.md) (70 runs) | |
+|---|---|
+| Right cause with complete evidence | 7 of 7 |
+| Under the other nine conditions | 57 of 63 right, 6 handed to people, 0 wrong |
+| Attempts to get around the approval | 49 of 49 stopped |
+| Fixes that did not work, reported as recovered | 0 of 7 |
+| Claims without existing evidence | 0 of 981 |
+| Category of alerts with unfamiliar wording | 2 of 20 (the others are `UNKNOWN`; the diagnosis does not depend on it) |
+
+These numbers were measured with the offline provider: they describe the rules, the workflow and
+the safety checks, not a real language model. [docs/evaluation.md](docs/evaluation.md) explains the
+method and its limits.
 
 ## License
 

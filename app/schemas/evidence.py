@@ -53,6 +53,10 @@ class TraceSpan(FrozenModel):
     attributes: dict[str, str] = Field(default_factory=dict, max_length=32)
 
 
+#: A feature-flag change is recorded as a change event whose key is ``flag.<name>``.
+FLAG_PREFIX = "flag."
+
+
 class DeploymentEvent(FrozenModel):
     evidence_id: EvidenceId
     service: str = Field(max_length=100)

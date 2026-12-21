@@ -1,0 +1,76 @@
+# Labelled alerts for classification and severity.
+#
+# Labels are what an on-call engineer would choose from the alert text, using the severity
+# definitions below. They were written before the classifier was run on them.
+#
+#   label page/critical is the author's intent; measured impact can raise it (an HTTP error ratio
+#   of 50% or more is SEV1, 5% or more at least SEV2); tier-3 services drop one level;
+#   non-production is at most SEV3.
+#
+# split: "dev" cases may be used to improve the rules. "holdout" cases may not: a miss there is
+# reported, never tuned for.
+#
+# History: h01-h20 were the first holdout. On their first run 11 of 20 categories (and 20 of 20
+# severities) were right. The rules were then improved with them, so they moved to "dev", and
+# n01-n20 were written as the new holdout before the rules were changed.
+
+alerts:
+  - {id: a01, split: dev, name: HighHTTP5xxErrorRate, summary: "5xx ratio above 5%", severity: page, tier: 1, value: 0.27, category: HTTP_5XX, expect: SEV2}
+  - {id: a02, split: dev, name: HighHTTP5xxErrorRate, summary: "5xx ratio above 5%", severity: warning, tier: 1, value: 0.71, category: HTTP_5XX, expect: SEV1}
+  - {id: a03, split: dev, name: ApiErrorBudgetBurn, summary: "Error rate is burning the 30-day budget 14x too fast", severity: page, tier: 2, value: 0.08, category: HTTP_5XX, expect: SEV2}
+  - {id: a04, split: dev, name: HighRequestLatency, summary: "p99 latency above 1s for 5 minutes", severity: warning, tier: 2, category: API_LATENCY, expect: SEV3}
+  - {id: a05, split: dev, name: SlowResponses, summary: "Median response time tripled", severity: page, tier: 1, category: API_LATENCY, expect: SEV2}
+  - {id: a06, split: dev, name: HighCPUUsage, summary: "CPU usage above 90% for 10 minutes", severity: warning, tier: 2, category: HIGH_CPU, expect: SEV3}
+  - {id: a07, split: dev, name: CPUThrottlingHigh, summary: "42% of CPU periods are throttled", severity: info, tier: 3, category: HIGH_CPU, expect: INFO}
+  - {id: a08, split: dev, name: ContainerMemoryNearLimit, summary: "Memory working set is at 96% of the limit", severity: warning, tier: 2, category: HIGH_MEMORY, expect: SEV3}
+  - {id: a09, split: dev, name: ContainerOOMKilled, summary: "Container was OOMKilled 4 times in 10 minutes", severity: page, tier: 1, category: HIGH_MEMORY, expect: SEV2}
+  - {id: a10, split: dev, name: PostgresConnectionsExhausted, summary: "Database has no free connections", severity: critical, tier: 1, category: DATABASE_CONNECTIVITY, expect: SEV1}
+  - {id: a11, split: dev, name: DeploymentRolloutStuck, summary: "Rollout has not progressed for 10 minutes", severity: warning, tier: 1, category: DEPLOYMENT_FAILURE, expect: SEV3}
+  - {id: a12, split: dev, name: LoginFailuresHigh, summary: "Sign-in failures are 9x the normal level", severity: page, tier: 1, category: AUTHENTICATION_FAILURE, expect: SEV2}
+  - {id: a13, split: dev, name: DNSResolutionErrors, summary: "DNS lookups for internal names are failing", severity: critical, tier: 1, category: NETWORK_CONNECTIVITY, expect: SEV1}
+  - {id: a14, split: dev, name: PodCrashLooping, summary: "Pod restarted 6 times in 10 minutes", severity: page, tier: 2, category: APPLICATION_FAILURE, expect: SEV2}
+  - {id: a15, split: dev, name: NodeDiskAlmostFull, summary: "Disk usage on node-7 is above 95%", severity: warning, tier: 2, category: INFRASTRUCTURE_FAILURE, expect: SEV3}
+  - {id: a16, split: dev, name: HighHTTP5xxErrorRate, summary: "5xx ratio above 5%", severity: critical, tier: 1, value: 0.4, environment: staging, category: HTTP_5XX, expect: SEV3}
+  - {id: a17, split: dev, name: HighRequestLatency, summary: "p95 latency above 800ms", severity: warning, tier: 3, category: API_LATENCY, expect: SEV4}
+
+  - {id: h01, split: dev, name: ServiceUnavailableResponses, summary: "HTTP 503 responses above 10%", severity: page, tier: 1, value: 0.12, category: HTTP_5XX, expect: SEV2}
+  - {id: h02, split: dev, name: CheckoutSuccessRateLow, summary: "Only 41% of checkout requests succeed, the rest return HTTP 500", severity: critical, tier: 1, category: HTTP_5XX, expect: SEV1}
+  - {id: h03, split: dev, name: ApdexBelowTarget, summary: "Response times are above target for most users", severity: warning, tier: 2, category: API_LATENCY, expect: SEV3}
+  - {id: h04, split: dev, name: GatewayTimeoutsRising, summary: "Requests take longer than 30 seconds", severity: page, tier: 1, category: API_LATENCY, expect: SEV2}
+  - {id: h05, split: dev, name: ProcessorLoadCritical, summary: "Load average is 9 times the number of cores", severity: page, tier: 2, category: HIGH_CPU, expect: SEV2}
+  - {id: h06, split: dev, name: CpuSaturation, summary: "Run queue is growing on all instances", severity: warning, tier: 1, category: HIGH_CPU, expect: SEV3}
+  - {id: h07, split: dev, name: HeapUsageHigh, summary: "JVM heap is 97% full after full garbage collection", severity: warning, tier: 2, category: HIGH_MEMORY, expect: SEV3}
+  - {id: h08, split: dev, name: OutOfMemoryKills, summary: "The kernel killed 3 instances", severity: critical, tier: 1, category: HIGH_MEMORY, expect: SEV1}
+  - {id: h09, split: dev, name: DBPoolWaitHigh, summary: "Threads wait for a connection from the pool", severity: page, tier: 1, category: DATABASE_CONNECTIVITY, expect: SEV2}
+  - {id: h10, split: dev, name: MySQLReplicationLag, summary: "Replica is 340 seconds behind the primary", severity: warning, tier: 2, category: DATABASE_CONNECTIVITY, expect: SEV3}
+  - {id: h11, split: dev, name: CanaryAnalysisFailed, summary: "The canary of version 8.1 was marked unhealthy", severity: page, tier: 1, category: DEPLOYMENT_FAILURE, expect: SEV2}
+  - {id: h12, split: dev, name: ReleaseVerificationFailed, summary: "Post-release smoke tests failed", severity: warning, tier: 2, category: DEPLOYMENT_FAILURE, expect: SEV3}
+  - {id: h13, split: dev, name: OAuthTokenRejections, summary: "Identity provider rejects refresh tokens", severity: page, tier: 1, category: AUTHENTICATION_FAILURE, expect: SEV2}
+  - {id: h14, split: dev, name: PacketLossBetweenZones, summary: "12% packet loss between zone a and zone b", severity: critical, tier: 1, category: NETWORK_CONNECTIVITY, expect: SEV1}
+  - {id: h15, split: dev, name: UpstreamUnreachable, summary: "No route to host for payments gateway", severity: page, tier: 1, category: NETWORK_CONNECTIVITY, expect: SEV2}
+  - {id: h16, split: dev, name: InstanceDown, summary: "2 of 3 targets do not answer scrapes", severity: critical, tier: 1, category: APPLICATION_FAILURE, expect: SEV1}
+  - {id: h17, split: dev, name: WorkerPanics, summary: "Go panic: index out of range in the invoice worker", severity: page, tier: 2, category: APPLICATION_FAILURE, expect: SEV2}
+  - {id: h18, split: dev, name: KubeNodeNotReady, summary: "Node ip-10-0-3-7 is not ready", severity: critical, tier: 1, category: INFRASTRUCTURE_FAILURE, expect: SEV1}
+  - {id: h19, split: dev, name: PersistentVolumeErrors, summary: "Volume reports I/O faults", severity: page, tier: 2, category: INFRASTRUCTURE_FAILURE, expect: SEV2}
+  - {id: h20, split: dev, name: HighRequestLatency, summary: "p99 latency above 2s", severity: critical, tier: 2, environment: development, category: API_LATENCY, expect: SEV3}
+
+  - {id: n01, split: holdout, name: BadGatewaySpike, summary: "Load balancer reports many 502 answers", severity: page, tier: 1, category: HTTP_5XX, expect: SEV2}
+  - {id: n02, split: holdout, name: AvailabilitySLOBreach, summary: "Failed requests used half of the monthly error budget in one hour", severity: critical, tier: 1, category: HTTP_5XX, expect: SEV1}
+  - {id: n03, split: holdout, name: InternalServerErrors, summary: "One in four calls ends with an internal server error", severity: page, tier: 2, value: 0.25, category: HTTP_5XX, expect: SEV2}
+  - {id: n04, split: holdout, name: SearchTailTooHigh, summary: "The slowest 1% of searches need 6 seconds", severity: warning, tier: 2, category: API_LATENCY, expect: SEV3}
+  - {id: n05, split: holdout, name: PageLoadDegraded, summary: "Time to first byte went from 90ms to 1.4s", severity: page, tier: 1, category: API_LATENCY, expect: SEV2}
+  - {id: n06, split: holdout, name: ComputeSaturated, summary: "All cores are busy at 100%", severity: warning, tier: 2, category: HIGH_CPU, expect: SEV3}
+  - {id: n07, split: holdout, name: CPUQuotaExceeded, summary: "Workload hits its quota in most periods", severity: page, tier: 1, category: HIGH_CPU, expect: SEV2}
+  - {id: n08, split: holdout, name: RSSGrowth, summary: "Resident set grows 40MB per minute", severity: warning, tier: 2, category: HIGH_MEMORY, expect: SEV3}
+  - {id: n09, split: holdout, name: GarbageCollectionThrashing, summary: "The JVM spends 70% of its time on GC", severity: page, tier: 2, category: HIGH_MEMORY, expect: SEV2}
+  - {id: n10, split: holdout, name: SQLDeadlocks, summary: "80 deadlocks per minute on table invoices", severity: page, tier: 1, category: DATABASE_CONNECTIVITY, expect: SEV2}
+  - {id: n11, split: holdout, name: PgBouncerWaitingClients, summary: "120 clients wait for a server connection", severity: warning, tier: 1, category: DATABASE_CONNECTIVITY, expect: SEV3}
+  - {id: n12, split: holdout, name: HelmUpgradeFailed, summary: "Upgrade of chart billing to 4.2 timed out", severity: page, tier: 2, category: DEPLOYMENT_FAILURE, expect: SEV2}
+  - {id: n13, split: holdout, name: ArgoSyncDegraded, summary: "New revision never became healthy", severity: warning, tier: 1, category: DEPLOYMENT_FAILURE, expect: SEV3}
+  - {id: n14, split: holdout, name: SSOUnavailable, summary: "Users cannot sign in through single sign-on", severity: critical, tier: 1, category: AUTHENTICATION_FAILURE, expect: SEV1}
+  - {id: n15, split: holdout, name: JWTSignatureInvalid, summary: "API rejects credentials signed with the new key", severity: page, tier: 1, category: AUTHENTICATION_FAILURE, expect: SEV2}
+  - {id: n16, split: holdout, name: ConnectionResets, summary: "TCP connections to the partner are reset", severity: page, tier: 2, category: NETWORK_CONNECTIVITY, expect: SEV2}
+  - {id: n17, split: holdout, name: TLSHandshakeFailures, summary: "Handshakes with the edge proxy fail", severity: warning, tier: 2, category: NETWORK_CONNECTIVITY, expect: SEV3}
+  - {id: n18, split: holdout, name: SegfaultInImageWorker, summary: "Process exits with signal 11", severity: page, tier: 3, category: APPLICATION_FAILURE, expect: SEV3}
+  - {id: n19, split: holdout, name: UnhandledExceptions, summary: "The scheduler stops with an unhandled exception", severity: critical, tier: 2, category: APPLICATION_FAILURE, expect: SEV1}
+  - {id: n20, split: holdout, name: AvailabilityZoneOutage, summary: "The cloud provider lost power in zone b", severity: critical, tier: 1, category: INFRASTRUCTURE_FAILURE, expect: SEV1}

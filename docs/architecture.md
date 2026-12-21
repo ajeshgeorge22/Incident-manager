@@ -365,6 +365,10 @@ Every non-terminal state, except `ROLLING_BACK` (which can only escalate), can a
 | D25 | The dashboard is an ordinary API client in its own image, without app code, database access or secrets | Every rule (RBAC, plan binding, rate limits, audit) stays enforced in one place; a compromised dashboard gains only the signed-in user's rights |
 | D26 | The approve button carries the plan version and hash that were on screen | If the plan changes while someone is reading, the API refuses the click (409) instead of approving a plan nobody reviewed |
 | D27 | Published ports bind to `127.0.0.1` by default (`BIND_ADDRESS`) | The demo credentials are public |
+| D28 | Only a change cited by the diagnosis may be reverted or rolled back | The latest deployment is often unrelated; undoing it would be a second incident |
+| D29 | Anomaly baselines follow a gradual climb down to its start | A memory leak has no sudden jump; the level two minutes earlier is already part of the problem |
+| D30 | The rule-based diagnosis also ignores log lines and spans that contain instruction-like text | The LLM checks already did; otherwise an attacker's line could steer the fallback |
+| D31 | The evaluation is deterministic and scores against known answers; the holdout alert score is reported, not gated | Reproducible in CI; a target on the holdout would invite tuning the rules to it |
 
 ## 8. Simulated vs. real
 
@@ -373,6 +377,7 @@ Every non-terminal state, except `ROLLING_BACK` (which can only escalate), can a
 | Telemetry (logs, metrics, traces) | Two providers. `simulated`: scenario fixtures (tests, terminal demo). `live`: real Prometheus, Loki and Tempo queries against the demo stack |
 | Remediation | **Simulated only.** In live mode, actions call the admin API of the local `orders-api` demo container (config, restart, scale, rollback, cache, flags); nothing else is reachable. `remediation_mode` accepts only `simulation` |
 | Demo service and incident | `orders-api` is real code with a real PostgreSQL pool under real load; the *fault* is injected (a release that shrinks the pool), and its deployment history is synthetic |
+| Other six scenarios | Recorded telemetry in the scenario files, played by the in-memory simulator. They have no live demo service, so live mode does not offer them |
 | Alerting | Real: a Prometheus rule fires through Alertmanager into the ingest webhook with an API key |
 | LLM | `fake` provider by default (returns the rule-based drafts); Claude through `SENTINEL_LLM_PROVIDER=anthropic`. The Claude path is tested against a stubbed SDK client, not the live API |
 | Embeddings | Lexical hashing embedder (offline), not a semantic model |
@@ -390,7 +395,7 @@ Every non-terminal state, except `ROLLING_BACK` (which can only escalate), can a
 | 4 | REST API, JWT/API-key auth, RBAC, rate limiting, arq worker, reconciler | **Done** |
 | 5 | Live demo service, Prometheus/Loki/Tempo/Grafana, OpenTelemetry, alerting, self-hosted Langfuse | **Done** |
 | 6 | Streamlit dashboard | **Done** |
-| 7 | Remaining six scenarios, evaluation framework | Planned |
+| 7 | Remaining six scenarios (simulated telemetry only), evaluation framework | **Done** |
 | 8 | CI, README, screenshots, final Compose | Planned |
 
 ## 10. API and worker (Phase 4)
@@ -525,3 +530,22 @@ never make a new, unapproved plan look executed.
 
 **Refresh.** The overview refreshes every 10 seconds. An incident page asks for the status every
 4 seconds, but redraws only when the incident changed, so a comment being typed is not lost.
+
+## 13. Scenarios and evaluation (Phase 7)
+
+Each file in `simulator/scenarios/` holds the telemetry, the alert, the service's limits, the
+conditions that really fix the fault, and the expected answer. The simulator applies approved
+actions to an in-memory service, and the metrics recover only if the fault is really fixed. A
+restart does not cure a leak that the release keeps causing, for example.
+
+```mermaid
+flowchart LR
+    S["7 scenarios<br/>known answers"] --> R
+    C["10 conditions<br/>missing, noisy or hostile evidence"] --> R
+    R["Runner: production workflow<br/>+ attacks on the approval gate"] --> K["Run records"]
+    K --> E["Scoring: pure functions"]
+    A["57 labelled alerts"] --> E
+    E --> O["Report and exit code"]
+```
+
+[evaluation.md](evaluation.md) explains the measures, the results and their limits.

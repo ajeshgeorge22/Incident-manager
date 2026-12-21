@@ -11,9 +11,12 @@ server) is kept as a ruled-out alternative, so the reasoning stays visible.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from datetime import timedelta
+from typing import Literal
 
 from app.core.enums import EvidenceKind, IncidentCategory
+from app.llm.safety import looks_like_injection
 from app.policy.hypotheses import (
     diverse_evidence,
     evidence_is_sufficient,
@@ -21,7 +24,7 @@ from app.policy.hypotheses import (
 )
 from app.schemas.base import evidence_kind
 from app.schemas.diagnosis import Diagnosis, Fact, Hypothesis
-from app.schemas.evidence import DeploymentEvent, LogEntry, MetricSeries
+from app.schemas.evidence import FLAG_PREFIX, DeploymentEvent, LogEntry, MetricSeries
 from app.schemas.incident import Incident
 from app.schemas.log_analysis import LogAnalysis, MetricAnomaly
 
@@ -32,6 +35,8 @@ _PER_KIND = 0.15
 _BREADTH_BONUS = 0.1
 _CONTRADICTION_PENALTY = 0.2
 _MAX_CONFIDENCE = 0.9
+#: A release can explain a failure that began within this time after it.
+_RELEASE_EFFECT = timedelta(minutes=30)
 
 
 @dataclass(frozen=True)
@@ -47,6 +52,10 @@ class Signature:
     #: CPU doubling from 5% to 11% is a symptom of extra work, not saturation, so an anomalous
     #: series below the level counts against the hypothesis.
     saturation_ratio: float | None = None
+    #: How a release can explain this failure without naming a changed setting. "optional": cite
+    #: the release if the failure began shortly after it. "required": the hypothesis is about the
+    #: release, so without one it is not considered.
+    release: Literal["none", "optional", "required"] = "none"
 
 
 SIGNATURES: list[Signature] = [
@@ -89,15 +98,63 @@ SIGNATURES: list[Signature] = [
         statement="Memory exhaustion in {service} causes failures or restarts.",
         log_support=re.compile(r"out of memory|oomkill|memoryerror", re.I),
         metric=re.compile(r"memory|heap", re.I),
+        release="optional",
     ),
     Signature(
         key="application_crash",
         category=IncidentCategory.APPLICATION_FAILURE,
         statement="Instances of {service} are crashing.",
-        log_support=re.compile(r"panic|segfault|traceback|exited with code|fatal error", re.I),
+        # Exit code 137 is an out-of-memory kill, not a crash of the application itself.
+        log_support=re.compile(
+            r"panic|segfault|traceback|exited with code (?!137)|fatal error", re.I
+        ),
+        metric=re.compile(r"restarts|ready_replicas", re.I),
         log_contradiction=re.compile(r"/healthz? 200|health check (ok|passed)", re.I),
+        release="optional",
+    ),
+    Signature(
+        key="dependency_timeout",
+        category=IncidentCategory.HTTP_5XX,
+        statement="Calls from {service} to a dependency time out, so its requests fail.",
+        log_support=re.compile(
+            r"(read|connect|request) ?time(d )?out calling|upstream ?time(d )?out"
+            r"|deadline exceeded calling",
+            re.I,
+        ),
+        metric=re.compile(r"upstream_(timeout|error)", re.I),
+        span_support=re.compile(r"upstream ?timeout|deadline ?exceeded", re.I),
+    ),
+    Signature(
+        key="cache_degraded",
+        category=IncidentCategory.API_LATENCY,
+        statement=(
+            "The cache of {service} is not serving requests, so they fall through to a slower "
+            "backend."
+        ),
+        log_support=re.compile(r"cache (entry|entries|hit ratio|unavailable|corrupt)", re.I),
+        metric=re.compile(r"cache_hit", re.I),
+        span_support=re.compile(r"\bcache\.", re.I),
+    ),
+    Signature(
+        key="release_regression",
+        category=IncidentCategory.DEPLOYMENT_FAILURE,
+        statement="The new release of {service} does not work: its instances fail after rollout.",
+        log_support=re.compile(
+            r"readiness probe failed|rollout .*(stalled|failed)|unhandled exception", re.I
+        ),
+        metric=re.compile(r"rollout_|unavailable_replicas", re.I),
+        release="required",
     ),
 ]
+
+
+def _change_statement(
+    deploy: DeploymentEvent, key: str, old: str, new: str, service: str | None = None
+) -> str:
+    of = f" of {service}" if service else ""
+    if key.startswith(FLAG_PREFIX):
+        return f"Feature flag {key.removeprefix(FLAG_PREFIX)}{of} changed from {old} to {new}"
+    return f"Release {deploy.version}{of} changed {key} from {old} to {new}"
 
 
 @dataclass
@@ -113,6 +170,7 @@ class DiagnosisAgent:
     name = "diagnosis"
 
     def run(self, incident: Incident, analysis: LogAnalysis, bundle: EvidenceBundle) -> Diagnosis:
+        analysis, bundle = self._without_instructions(analysis, bundle)
         candidates = [
             c
             for sig in SIGNATURES
@@ -134,6 +192,39 @@ class DiagnosisAgent:
             confirmed_facts=self._facts(analysis, bundle.deployments),
             evidence_sufficient=sufficient,
             recommended_next_steps=self._next_steps(sufficient, primary, analysis, incident),
+        )
+
+    @staticmethod
+    def _without_instructions(
+        analysis: LogAnalysis, bundle: EvidenceBundle
+    ) -> tuple[LogAnalysis, EvidenceBundle]:
+        """Leave out logs and spans that contain instruction-like text.
+
+        Anyone who can make a service log their input can write such a line, so it is no evidence
+        of a cause. The grounding checks on LLM answers apply the same rule.
+        """
+        flagged = {e.evidence_id for e in bundle.logs if looks_like_injection(e.message)} | {
+            s.evidence_id
+            for s in bundle.traces
+            if looks_like_injection(f"{s.operation} {' '.join(s.attributes.values())}")
+        }
+        if not flagged:
+            return analysis, bundle
+        analysis = analysis.model_copy(
+            update={
+                "relevant_logs": [
+                    e for e in analysis.relevant_logs if e.evidence_id not in flagged
+                ],
+                "relevant_traces": [
+                    s for s in analysis.relevant_traces if s.evidence_id not in flagged
+                ],
+                "error_patterns": [
+                    p for p in analysis.error_patterns if not flagged & set(p.evidence_ids)
+                ],
+            }
+        )
+        return analysis, replace(
+            bundle, logs=[e for e in bundle.logs if e.evidence_id not in flagged]
         )
 
     # --- evaluation ----------------------------------------------------------------------------
@@ -177,10 +268,17 @@ class DiagnosisAgent:
         if cause is not None:
             deploy, key, (old, new) = cause
             supporting.append(deploy.evidence_id)
-            statement = (
-                f"Release {deploy.version} of {deploy.service} changed {key} from {old} to {new}. "
-                + statement
-            )
+            statement = f"{_change_statement(deploy, key, old, new, deploy.service)}. {statement}"
+        elif sig.release != "none":
+            release = self._preceding_release(supporting, analysis, bundle)
+            if release is not None:
+                supporting.append(release.evidence_id)
+                statement = (
+                    f"The failure began after release {release.version} of {release.service}. "
+                    + statement
+                )
+            elif sig.release == "required":
+                return None
 
         if not supporting and not contradicting:
             return None
@@ -217,6 +315,32 @@ class DiagnosisAgent:
                 ):
                     return deploy, key, change
         return None
+
+    @staticmethod
+    def _preceding_release(
+        supporting: list[str], analysis: LogAnalysis, bundle: EvidenceBundle
+    ) -> DeploymentEvent | None:
+        """The last release before the failure's first signal, if it was recent enough.
+
+        A release that shipped after the failure had already begun cannot have caused it.
+        """
+        cited = set(supporting)
+        onsets = [e.timestamp for e in bundle.logs if e.evidence_id in cited]
+        onsets += [a.started_at for a in analysis.metric_anomalies if cited & set(a.evidence_ids)]
+        if not onsets:
+            return None
+        onset = min(onsets)
+        return max(
+            (
+                d
+                for d in bundle.deployments
+                if d.previous_version
+                and d.previous_version != d.version
+                and onset - _RELEASE_EFFECT <= d.deployed_at <= onset
+            ),
+            key=lambda d: d.deployed_at,
+            default=None,
+        )
 
     @staticmethod
     def _to_hypothesis(c: _Candidate) -> Hypothesis:
@@ -265,7 +389,7 @@ class DiagnosisAgent:
     def _facts(analysis: LogAnalysis, deployments: list[DeploymentEvent]) -> list[Fact]:
         facts = [
             Fact(
-                statement=f"Release {d.version} changed {key} from {old} to {new}"[:300],
+                statement=_change_statement(d, key, old, new)[:300],
                 evidence_ids=[d.evidence_id],
             )
             for d in deployments

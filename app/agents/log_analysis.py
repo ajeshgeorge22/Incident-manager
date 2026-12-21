@@ -18,6 +18,7 @@ from datetime import datetime, timedelta
 
 from app.policy.impact import LOWER_IS_BETTER
 from app.schemas.evidence import (
+    FLAG_PREFIX,
     DeploymentEvent,
     HistoricalIncidentMatch,
     LogEntry,
@@ -35,6 +36,8 @@ from app.tools.telemetry import TelemetryProvider
 _PROBLEM_LEVELS = {"WARN", "ERROR", "FATAL"}
 _ANOMALY_RELATIVE_CHANGE = 0.5
 _ANOMALY_ABSOLUTE_FLOOR = 1e-3
+#: While following a slope, each window must be at least this share of the total change lower.
+_SLOPE_STEP = 0.07
 _EDGE_SAMPLES = 5
 #: The "current" level is the median of the samples in this span before the series ends. A time
 #: span (not a sample count) keeps it independent of the query step, which grows when a retry
@@ -73,6 +76,7 @@ def message_template(message: str) -> str:
 
 def mentions_config_key(message: str, key: str) -> bool:
     """True if the message names the key's parts, e.g. DB_POOL_MAX_SIZE ~ 'pool ... max_size'."""
+    key = key.removeprefix(FLAG_PREFIX)
     parts = [p for p in key.lower().split("_") if len(p) >= 3]
     text = message.lower()
     if not parts:
@@ -216,7 +220,12 @@ class LogAnalysisAgent:
             items.append(
                 TimelineCorrelation(
                     timestamp=d.deployed_at,
-                    description=f"Deployed {d.service} {d.version}"
+                    description=(
+                        f"Changed configuration of {d.service}"
+                        if d.config_changes
+                        and all(k.startswith(FLAG_PREFIX) for k in d.config_changes)
+                        else f"Deployed {d.service} {d.version}"
+                    )
                     + (f" (config: {changes})" if changes else ""),
                     evidence_ids=[d.evidence_id],
                 )
@@ -272,6 +281,26 @@ def _baseline_before_episode(values: list[float], observed: float) -> tuple[floa
         if not (significant and same_direction):
             break
         baseline, start = earlier, earlier_start
+    return _down_the_slope(values, observed, baseline, start)
+
+
+def _down_the_slope(
+    values: list[float], observed: float, baseline: float, start: int
+) -> tuple[float, int]:
+    """Follow a gradual climb (a leak, growing load) back to the level where it began.
+
+    On a slope the samples just before the split are already elevated, so the split alone finds a
+    baseline half-way up. Step back one window at a time while each earlier window is still
+    clearly further from the observed level.
+    """
+    end = start
+    while end >= 2 * _EDGE_SAMPLES:
+        end -= _EDGE_SAMPLES
+        earlier = statistics.median(values[max(0, end - _EDGE_SAMPLES) : end])
+        rise = observed - baseline
+        if (baseline - earlier) * rise <= 0 or abs(baseline - earlier) < _SLOPE_STEP * abs(rise):
+            break
+        baseline, start = earlier, end
     return baseline, start
 
 

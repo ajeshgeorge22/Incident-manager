@@ -129,6 +129,17 @@ def test_degradation_in_stages_is_one_episode_from_the_healthy_level() -> None:
     assert anomaly.started_at == T + timedelta(seconds=12 * 30)
 
 
+@pytest.mark.parametrize(("low", "high"), [(0.42, 0.97), (0.97, 0.42)], ids=["climb", "decline"])
+def test_a_gradual_change_is_measured_from_where_it_began(low: float, high: float) -> None:
+    """A leak climbs for 20 minutes: half-way up is not its normal level."""
+    slope = [low + (high - low) * i / 40 for i in range(40)]
+    values = [low] * 20 + slope + [high] * 8
+    (anomaly,) = LogAnalysisAgent._metric_anomalies([series("heap_level", values)])
+    assert anomaly.baseline == pytest.approx(low, rel=0.1)
+    began = (anomaly.started_at - T).total_seconds() / 30
+    assert 18 <= began <= 26
+
+
 def test_a_downward_step_is_detected_with_its_previous_level() -> None:
     values = [50.0] * 15 + [5.0] * 6
     [anomaly] = LogAnalysisAgent._metric_anomalies([series("db_pool_max_size", values)])

@@ -7,17 +7,28 @@ import re
 from app.core.enums import Environment, IncidentCategory, Priority, Severity
 from app.schemas.alerts import AlertEvent
 
-# Ordered: the first matching rule wins. Matched against alert name + summary + description.
+# Ordered: the first matching rule wins. Matched against alert name + summary + description, where
+# the name also appears split into words ("DBPoolWaitHigh DB Pool Wait High").
+#
+# Keywords only cover wording someone thought of. That is acceptable because the category decides
+# nothing on its own: diagnosis works from evidence and an unmatched alert becomes UNKNOWN. Alert
+# authors who want a certain category set the ``category`` label.
 _CATEGORY_RULES: list[tuple[re.Pattern[str], IncidentCategory]] = [
-    (re.compile(r"5xx|http_?5\d\d|error.?rate|errorratio", re.I), IncidentCategory.HTTP_5XX),
-    (re.compile(r"latenc|duration|slow|p9\d", re.I), IncidentCategory.API_LATENCY),
-    (re.compile(r"\bcpu\b|cpu.?(usage|throttl|saturat)", re.I), IncidentCategory.HIGH_CPU),
-    (re.compile(r"memory|\boom\b|oomkill", re.I), IncidentCategory.HIGH_MEMORY),
+    (re.compile(r"5xx|http[_ ]?5\d\d|error.?rate|errorratio", re.I), IncidentCategory.HTTP_5XX),
     (
-        re.compile(r"database|\bdb\b|postgres|connection.?pool", re.I),
+        re.compile(r"latenc|duration|slow|p9\d|response.?times?\b|gateway.?timeout", re.I),
+        IncidentCategory.API_LATENCY,
+    ),
+    (
+        re.compile(r"\bcpu\b|cpu.?(usage|throttl|saturat)|processor|load average", re.I),
+        IncidentCategory.HIGH_CPU,
+    ),
+    (re.compile(r"memory|\boom\b|oomkill|\bheap\b", re.I), IncidentCategory.HIGH_MEMORY),
+    (
+        re.compile(r"database|\bdb\b|postgres|mysql|connection.?pool", re.I),
         IncidentCategory.DATABASE_CONNECTIVITY,
     ),
-    (re.compile(r"deploy|rollout|release", re.I), IncidentCategory.DEPLOYMENT_FAILURE),
+    (re.compile(r"deploy|rollout|release|canary", re.I), IncidentCategory.DEPLOYMENT_FAILURE),
     (re.compile(r"auth|login|401|403|token", re.I), IncidentCategory.AUTHENTICATION_FAILURE),
     (re.compile(r"network|dns|unreachable|packet", re.I), IncidentCategory.NETWORK_CONNECTIVITY),
     (re.compile(r"crash|down|unhealthy|restart|panic", re.I), IncidentCategory.APPLICATION_FAILURE),
@@ -51,6 +62,9 @@ _PRIORITY = {
 }
 
 
+_WORD_START = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
+
+
 def classify_category(alert: AlertEvent) -> IncidentCategory:
     explicit = alert.labels.get("category", "").upper()
     if explicit in IncidentCategory.__members__:
@@ -58,6 +72,7 @@ def classify_category(alert: AlertEvent) -> IncidentCategory:
     text = " ".join(
         [
             alert.alert_name,
+            _WORD_START.sub(" ", alert.alert_name),
             alert.annotations.get("summary", ""),
             alert.annotations.get("description", ""),
         ]

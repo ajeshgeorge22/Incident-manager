@@ -114,7 +114,15 @@ class PostmortemAgent:
         ]
         # The same release deployed twice in the window yields the same statement twice.
         findings = list(dict.fromkeys(f.statement for f in diagnosis.confirmed_facts))
-        config_facts = [s for s in findings if " changed " in s]
+        # A change contributed only if the diagnosis cites it. Others in the window are findings.
+        cited = set(primary.supporting_evidence)
+        config_facts = list(
+            dict.fromkeys(
+                f.statement
+                for f in diagnosis.confirmed_facts
+                if " changed " in f.statement and cited & set(f.evidence_ids)
+            )
+        )
         warn_first = next(
             (t for t in analysis.timeline if t.description.startswith("First WARN")), None
         )
@@ -200,9 +208,9 @@ class PostmortemAgent:
             ]
             if config_facts
             else ["Evidence-backed diagnosis shortened investigation"],
-            time_to_detect_seconds=ttd if ttd and ttd >= 0 else None,
-            time_to_acknowledge_seconds=tta if tta and tta >= 0 else None,
-            time_to_resolve_seconds=ttr if ttr and ttr >= 0 else None,
+            time_to_detect_seconds=ttd if ttd is not None and ttd >= 0 else None,
+            time_to_acknowledge_seconds=tta if tta is not None and tta >= 0 else None,
+            time_to_resolve_seconds=ttr if ttr is not None and ttr >= 0 else None,
         )
 
     @staticmethod

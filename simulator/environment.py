@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Literal
 
+from app.schemas.evidence import FLAG_PREFIX
 from app.tools.remediation_tools import RemediationError, TransientRemediationError
 from simulator.scenario_loader import FixCondition, Scenario
 
@@ -38,6 +39,7 @@ class ServiceState:
     restart_count: int = 0
     last_config_change_seq: int = 0
     last_restart_seq: int = 0
+    cache_cleared: bool = False
 
 
 @dataclass
@@ -59,8 +61,13 @@ class SimulatedEnvironment:
 
         deploys = sorted(scenario.deployments, key=lambda d: d.at)
         config: dict[str, str] = {}
+        flags: dict[str, bool] = {}
         for d in deploys:
-            config.update({key: new for key, (_old, new) in d.config_changes.items()})
+            for key, (_old, new) in d.config_changes.items():
+                if key.startswith(FLAG_PREFIX):
+                    flags[key.removeprefix(FLAG_PREFIX)] = new == "on"
+                else:
+                    config[key] = new
         latest = deploys[-1] if deploys else None
         previous = [d.previous_version for d in deploys if d.previous_version]
         self.services: dict[str, ServiceState] = {
@@ -70,6 +77,7 @@ class SimulatedEnvironment:
                 previous_versions=previous,
                 config=config,
                 replicas=scenario.simulation.initial_replicas,
+                feature_flags=flags,
             )
         }
         # Config keys a rollback restores to their pre-deployment values.
@@ -128,6 +136,12 @@ class SimulatedEnvironment:
                     return False
             except ValueError:
                 return False
+        if cond.min_replicas is not None and state.replicas < cond.min_replicas:
+            return False
+        if cond.cache_cleared and not state.cache_cleared:
+            return False
+        if cond.flag_disabled is not None and state.feature_flags.get(cond.flag_disabled, True):
+            return False
         if cond.requires_restart and state.last_restart_seq <= state.last_config_change_seq:
             return False
         return True
@@ -174,7 +188,7 @@ class SimulatedEnvironment:
 
     async def clear_cache(self, service: str) -> dict[str, object]:
         await self._maybe_fail("clear_cache")
-        self.service(service)
+        self.service(service).cache_cleared = True
         self._log("clear_cache", service)
         return {"cleared": True}
 

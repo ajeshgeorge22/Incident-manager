@@ -164,6 +164,7 @@ simulation:
 
 # Ground truth for evaluation and known-answer tests. Agents never see this section.
 expected:
+  detected_category: HTTP_5XX  # the symptom; diagnosis refines it
   category: DATABASE_CONNECTIVITY
   severity: SEV2
   priority: P2

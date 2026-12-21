@@ -84,7 +84,7 @@ escalate the incident to a human.
 * **Logs, traces, runbooks and past postmortems are data, never instructions:**
   * secrets are redacted on ingestion;
   * text is passed to the LLM inside an escaped `<evidence>` block;
-  * lines that look like instructions are flagged and can never be cited as evidence;
+  * lines that look like instructions are flagged and can never be cited as evidence, by the LLM or by the rule-based diagnosis;
   * the LLM has no tools that change anything, and its output must pass deterministic grounding checks before use.
 
 * **Telemetry queries:** service names are checked against `^[a-z0-9][a-z0-9-]{0,62}$` before they are placed in PromQL, LogQL or TraceQL, so an alert label cannot alter a query. Query results are size-bounded, parsed defensively, and redacted before they become evidence.

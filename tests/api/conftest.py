@@ -73,10 +73,10 @@ class Api:
     def ingest(self) -> dict[str, str]:
         return {"Authorization": f"Bearer {self.ingest_key}"}
 
-    async def trigger(self, user: str = "bob") -> uuid.UUID:
+    async def trigger(self, user: str = "bob", scenario: str = SCENARIO) -> uuid.UUID:
         """Start the scenario through the API and run the workflow to the approval gate."""
         r = await self.client.post(
-            f"/api/v1/simulator/scenarios/{SCENARIO}/trigger", headers=await self.auth(user)
+            f"/api/v1/simulator/scenarios/{scenario}/trigger", headers=await self.auth(user)
         )
         assert r.status_code == 202, r.text
         await self.drain()

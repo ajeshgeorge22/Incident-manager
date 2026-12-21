@@ -27,3 +27,6 @@ Thumbs.db
 # Local data
 data/
 *.log
+
+# Evaluation output: the readable report is committed, the raw data is not
+evaluation/reports/*.json

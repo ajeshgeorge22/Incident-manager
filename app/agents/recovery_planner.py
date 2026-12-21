@@ -9,11 +9,11 @@ rollback). The output is a :class:`RecoveryPlan` that must still be approved by 
 from __future__ import annotations
 
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from app.core.enums import ActionType, IncidentCategory, RiskLevel
 from app.schemas.diagnosis import Diagnosis
-from app.schemas.evidence import DeploymentEvent
+from app.schemas.evidence import FLAG_PREFIX, DeploymentEvent
 from app.schemas.recovery import AlternativeStrategy, RecoveryAction, RecoveryPlan
 from app.tools.remediation_tools import RemediationRegistry, ServicePolicy
 
@@ -92,7 +92,10 @@ class RecoveryPlannerAgent:
         An LLM may choose among these plans; it can never add one.
         """
         primary = diagnosis.primary_hypothesis
-        strategies = self._strategies(primary.category, deployments, policy)
+        # Only a change the diagnosis cites as evidence may be reverted. The latest deployment is
+        # not good enough: an unrelated release can ship while the incident is already running.
+        cited = [d for d in deployments if d.evidence_id in primary.supporting_evidence]
+        strategies = self._strategies(primary.category, cited, policy)
         if not strategies:
             raise PlanningError(f"no playbook covers category {primary.category}")
 
@@ -151,6 +154,7 @@ class RecoveryPlannerAgent:
     def _strategies(
         self, category: IncidentCategory, deployments: list[DeploymentEvent], policy: ServicePolicy
     ) -> list[_Strategy]:
+        """Strategies for a cause, narrowest first. ``deployments`` are those cited as evidence."""
         latest = max(deployments, key=lambda d: d.deployed_at, default=None)
         restart = _Step(
             ActionType.RESTART_SERVICE,
@@ -161,31 +165,72 @@ class RecoveryPlannerAgent:
         )
         strategies: list[_Strategy] = []
 
-        if category is IncidentCategory.DATABASE_CONNECTIVITY:
-            change = self._revertible_change(latest, policy)
-            if change is not None and latest is not None:
-                key, old = change
-                strategies.append(
-                    _Strategy(
-                        key="config_revert",
-                        summary=f"Restore {key} to {old} and restart {policy.name}",
-                        rationale=(
-                            f"Release {latest.version} changed {key}; restoring the previous value "
-                            "removes the diagnosed cause with the smallest possible change."
-                        ),
-                        steps=[
-                            _Step(
-                                ActionType.APPLY_CONFIG_CHANGE,
-                                {"key": key, "value": old},
-                                f"Set {key} back to {old}",
-                                f"{key} = {old} in the running configuration",
-                                f"Configuration reports {key} = {old}",
-                            ),
-                            restart,
-                        ],
-                    )
+        flag = self._enabled_flag(latest)
+        if flag is not None:
+            strategies.append(
+                _Strategy(
+                    key="disable_flag",
+                    summary=f"Turn off feature flag {flag} for {policy.name}",
+                    rationale=(
+                        f"The failure began after {flag} was switched on; turning it off removes "
+                        "the diagnosed cause without a deployment."
+                    ),
+                    steps=[
+                        _Step(
+                            ActionType.DISABLE_FEATURE_FLAG,
+                            {"flag": flag},
+                            f"Disable feature flag {flag}",
+                            f"{flag} is off for all traffic",
+                            f"Flag service reports {flag} = off; HTTP 5xx ratio below 1%",
+                        )
+                    ],
                 )
-            elif latest is None or not latest.config_changes:
+            )
+        change = self._revertible_change(latest, policy)
+        if change is not None and latest is not None:
+            key, old = change
+            strategies.append(
+                _Strategy(
+                    key="config_revert",
+                    summary=f"Restore {key} to {old} and restart {policy.name}",
+                    rationale=(
+                        f"Release {latest.version} changed {key}; restoring the previous value "
+                        "removes the diagnosed cause with the smallest possible change."
+                    ),
+                    steps=[
+                        _Step(
+                            ActionType.APPLY_CONFIG_CHANGE,
+                            {"key": key, "value": old},
+                            f"Set {key} back to {old}",
+                            f"{key} = {old} in the running configuration",
+                            f"Configuration reports {key} = {old}",
+                        ),
+                        restart,
+                    ],
+                )
+            )
+        if category is IncidentCategory.API_LATENCY:
+            strategies.append(
+                _Strategy(
+                    key="clear_cache",
+                    summary=f"Clear the application cache of {policy.name}",
+                    rationale=(
+                        "The cache holds entries that cannot be used; an empty cache refills with "
+                        "good ones. Expect slower responses for a few minutes while it warms up."
+                    ),
+                    steps=[
+                        _Step(
+                            ActionType.CLEAR_CACHE,
+                            {},
+                            f"Clear the cache of {policy.name}",
+                            "Cache refills; hit ratio returns to its normal level",
+                            "Cache hit ratio and p99 latency back to baseline",
+                        )
+                    ],
+                )
+            )
+        if category is IncidentCategory.DATABASE_CONNECTIVITY and change is None:
+            if latest is None or not latest.config_changes:
                 # Recycling connections only helps when no release changed the configuration;
                 # a release that did is undone by the rollback strategy below.
                 strategies.append(
@@ -222,15 +267,6 @@ class RecoveryPlannerAgent:
                     ],
                 )
             )
-        if category in (IncidentCategory.HIGH_MEMORY, IncidentCategory.APPLICATION_FAILURE):
-            strategies.append(
-                _Strategy(
-                    key="restart",
-                    summary=f"Rolling restart of {policy.name}",
-                    rationale="Replace unhealthy instances.",
-                    steps=[restart],
-                )
-            )
         if (
             latest is not None
             and latest.previous_version
@@ -240,6 +276,7 @@ class RecoveryPlannerAgent:
                 IncidentCategory.DEPLOYMENT_FAILURE,
                 IncidentCategory.APPLICATION_FAILURE,
                 IncidentCategory.HIGH_MEMORY,
+                IncidentCategory.HTTP_5XX,
             )
         ):
             strategies.append(
@@ -261,7 +298,32 @@ class RecoveryPlannerAgent:
                     ],
                 )
             )
+        if category in (IncidentCategory.HIGH_MEMORY, IncidentCategory.APPLICATION_FAILURE):
+            # Last: a restart replaces broken instances, but a cause in the release or its
+            # configuration is still there afterwards.
+            strategies.append(
+                _Strategy(
+                    key="restart",
+                    summary=f"Rolling restart of {policy.name}",
+                    rationale="Replace unhealthy instances.",
+                    steps=[replace(restart, expected_outcome="Unhealthy instances are replaced")],
+                )
+            )
         return strategies
+
+    @staticmethod
+    def _enabled_flag(deploy: DeploymentEvent | None) -> str | None:
+        """The feature flag that the cited change switched on, if it is one."""
+        if deploy is None:
+            return None
+        return next(
+            (
+                key.removeprefix(FLAG_PREFIX)
+                for key, (_old, new) in deploy.config_changes.items()
+                if key.startswith(FLAG_PREFIX) and new == "on"
+            ),
+            None,
+        )
 
     @staticmethod
     def _revertible_change(

@@ -127,6 +127,8 @@ class VerificationSpec(_Spec):
 
 
 class ExpectedOutcome(_Spec):
+    #: What the alert alone shows (the symptom), and the category of the true cause.
+    detected_category: IncidentCategory
     category: IncidentCategory
     severity: Severity
     priority: Priority
@@ -155,6 +157,15 @@ class FixCondition(_Spec):
     min_config: dict[str, float] = Field(default_factory=dict)
     requires_restart: bool = False
     version: str | None = None
+    min_replicas: int | None = None
+    cache_cleared: bool = False
+    flag_disabled: str | None = None
+
+    @model_validator(mode="after")
+    def _not_empty(self) -> FixCondition:
+        if not self.model_dump(exclude_defaults=True):
+            raise ValueError("a fix condition without fields would always hold")
+        return self
 
 
 class SimulationSpec(_Spec):

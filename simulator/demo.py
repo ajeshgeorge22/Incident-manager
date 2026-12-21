@@ -1,9 +1,10 @@
-"""Interactive terminal demo of the Phase 2 workflow. SIMULATED: no real infrastructure is touched.
+"""Interactive terminal demo of the workflow. SIMULATED: no real infrastructure is touched.
 
-    python -m simulator.demo [--approve | --reject] [--as USER]
+    python -m simulator.demo [--scenario NAME] [--approve | --reject] [--as USER]
 
-Triggers the database-connection-exhaustion scenario, prints what each agent found, then stops at
-the approval gate and asks *you* to approve or reject the plan (or pass --approve / --reject).
+Triggers a scenario (default: database connection exhaustion), prints what each agent found, then
+stops at the approval gate and asks *you* to approve or reject the plan (or pass --approve /
+--reject).
 Needs PostgreSQL with migrations applied (``docker compose up -d postgres migrate``).
 """
 
@@ -26,6 +27,7 @@ from app.security.principal import Principal
 from app.services.runtime import build_runtime
 from app.services.workflow_runner import WorkflowSnapshot
 from simulator.harness import SimClock, SimulationHarness
+from simulator.scenario_loader import available_scenarios
 
 
 def _section(title: str) -> None:
@@ -110,6 +112,9 @@ async def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
+    parser.add_argument(
+        "--scenario", choices=available_scenarios(), default="db_connection_exhaustion"
+    )
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--approve", action="store_true")
     group.add_argument("--reject", action="store_true")
@@ -119,7 +124,7 @@ async def main(argv: list[str]) -> int:
     args = parser.parse_args(argv)
 
     settings = get_settings()
-    harness = SimulationHarness.create()
+    harness = SimulationHarness.create(args.scenario)
     clock = harness.clock
     assert isinstance(clock, SimClock)
     engine = create_engine(settings)
