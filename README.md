@@ -20,7 +20,7 @@ that does it run the plan, check that the service recovered, and write the postm
 [Development](#development) · [Limitations](#limitations) · [Roadmap](#roadmap)
 
 More documentation: [demo guide](docs/demo.md) · [architecture](docs/architecture.md) ·
-[security](docs/security.md) · [evaluation](docs/evaluation.md)
+[security](docs/security.md) · [evaluation](docs/evaluation.md) · [MCP servers](docs/mcp.md)
 
 ## How it works
 
@@ -239,6 +239,42 @@ same problem merge into it.
 The passwords and tokens in `deploy/*.env` and `docker-compose.yml` defaults are for a local
 laptop only.
 
+## Your organisation's tools through MCP
+
+If your tools sit behind MCP servers (Grafana, Prometheus, Loki, tracing, ServiceNow, ...), SevMan
+can read its evidence from them. Describe the servers and what to ask each one in a YAML file:
+
+```yaml
+servers:
+  grafana:
+    url: https://mcp-grafana.internal.example.com/mcp
+    headers: {Authorization: "Bearer ${GRAFANA_MCP_TOKEN}"}   # credentials only from the environment
+    tools: [query_prometheus, query_loki_logs]                  # the only tools SevMan may call
+sources:
+  metrics:
+    - server: grafana
+      tool: query_prometheus
+      name: http_5xx_ratio
+      arguments: {datasourceUid: prometheus, expr: "...{service=\"{{service}}\"}...",
+                  startTime: "{{start}}", endTime: "{{end}}", stepSeconds: "{{step_seconds}}"}
+      result: prometheus
+```
+
+Then check it against your servers and switch it on:
+
+```bash
+cp deploy/mcp/example.yaml deploy/mcp/org.yaml     # adapt; put tokens in deploy/mcp/mcp.env
+docker compose exec worker python -m app.tools.mcp_check deploy/mcp/org.yaml --service orders-api
+# in .env:  SEVMAN_MCP_CONFIG_PATH=deploy/mcp/org.yaml   then: docker compose up -d
+```
+
+MCP is used only to read evidence (metrics, logs, traces, changes, past incidents). Tools that the
+server marks as changing something are refused, failures yield no evidence rather than an error,
+and fixes still go only through the approved plan. [docs/mcp.md](docs/mcp.md) is the full
+reference. It was tested with test MCP servers, including one in front of the demo stack's real
+Prometheus and Loki, but not with the real Grafana or ServiceNow MCP servers: check their tool
+names with `mcp_check`.
+
 ## Terminal demo (no API)
 
 ```bash
@@ -325,8 +361,8 @@ app/
   policy/        classification and hypothesis-status rules
   repositories/  persistence (incidents, plans, approvals, executions, hash-chained audit log)
   services/      approvals, identity, workflow runner + per-incident locks, jobs, dispatch
-  tools/         telemetry providers (simulated; live Prometheus/Loki/Tempo), remediation registry
-                 (allowlist) and the demo-service remediation backend
+  tools/         telemetry providers (simulated; live Prometheus/Loki/Tempo; MCP servers, with
+                 mcp_check), remediation registry (allowlist) and the demo-service remediation backend
   llm/           providers (fake, Claude), prompt-injection defences, grounding checks, pricing
   knowledge/     embeddings and pgvector search over runbooks and past postmortems
   security/      principals, password/JWT/API-key credentials, rate limiting, redaction
@@ -340,12 +376,12 @@ simulator/       scenario fixtures, simulated environment and world, harness, te
                  services/ (orders-api demo service, load generator), live.py (fault injection)
 evaluation/      labelled alerts, test conditions, runner, scoring, report (python -m evaluation)
 deploy/          Prometheus rules, Alertmanager, Loki, Tempo, OTel Collector, Grafana dashboards,
-                 demo database init, live.env / langfuse.env compose profiles
+                 demo database init, live.env / langfuse.env compose profiles, mcp/ example config
 knowledge/       runbooks (Markdown with front matter), seeded by `python -m app.knowledge.seed`
 .github/         CI workflow
 tests/           unit/, integration/, workflows/, api/, dashboard/ and evaluation/
 scripts/         smoke.py: every scenario through a running stack
-docs/            demo.md, architecture.md, security.md, evaluation.md, images/
+docs/            demo.md, architecture.md, security.md, evaluation.md, mcp.md, images/
 ```
 
 ## Limitations
@@ -355,6 +391,9 @@ docs/            demo.md, architecture.md, security.md, evaluation.md, images/
 * **Not tested with a real language model.** The Claude provider is implemented and tested against
   a stub, but has never been run against the real API here. All published results come from the
   offline provider. OpenAI and local models are not supported yet.
+* **MCP is read-only and checked only against test servers.** The real Grafana, Tempo and
+  ServiceNow MCP servers have not been run here; the tool names in `deploy/mcp/example.yaml` are
+  unverified examples.
 * **One live scenario of seven.** The other six use recorded telemetry.
 * **The rules know what they were written for.** The offline diagnosis recognises eight kinds of
   failure. Anything else goes to people. Alerts with unfamiliar wording are mostly classified as

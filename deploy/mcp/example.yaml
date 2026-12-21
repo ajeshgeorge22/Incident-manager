@@ -1,0 +1,116 @@
+# SevMan: MCP servers to read evidence from. Copy this file, adapt it, and point
+# SEVMAN_MCP_CONFIG_PATH at your copy. Full reference: docs/mcp.md.
+#
+# Tool names and argument names differ between MCP servers and versions. List what your servers
+# offer, and try every source below against a real service, with:
+#
+#     python -m app.tools.mcp_check path/to/your.yaml --service orders-api
+#
+# Credentials are never written here: use ${VARIABLE} and set the variable in the environment.
+
+servers:
+  grafana:                       # Grafana's MCP server: Prometheus and Loki through Grafana
+    url: https://mcp-grafana.internal.example.com/mcp
+    headers:
+      Authorization: "Bearer ${GRAFANA_MCP_TOKEN}"
+    timeout_seconds: 20
+    tools: [query_prometheus, query_loki_logs]       # the only tools SevMan may call
+
+  tempo:                         # a tracing MCP server
+    url: https://mcp-tempo.internal.example.com/mcp
+    headers:
+      Authorization: "Bearer ${TEMPO_MCP_TOKEN}"
+    tools: [search_spans]
+
+  servicenow:                    # change requests and past incidents
+    url: https://mcp-servicenow.internal.example.com/mcp
+    headers:
+      Authorization: "Bearer ${SERVICENOW_MCP_TOKEN}"
+    tools: [list_change_requests, search_incidents]
+
+  # A server SevMan starts itself and talks to over stdin/stdout:
+  # runbooks:
+  #   command: [npx, -y, "@example/runbook-mcp"]
+  #   env: {RUNBOOK_API_KEY: "${RUNBOOK_API_KEY}"}
+  #   tools: [search_runbooks]
+
+# Placeholders: {{service}}, {{services_regex}}, {{start}}, {{end}} (RFC 3339), {{start_unix}},
+# {{end_unix}}, {{start_ms}}, {{end_ms}}, {{start_ns}}, {{end_ns}}, {{step_seconds}}, {{limit}},
+# {{query}}. A value that is only a placeholder keeps its type (a number stays a number).
+sources:
+  metrics:                       # result: prometheus (a Prometheus API answer or its result list)
+    - server: grafana
+      tool: query_prometheus
+      name: http_5xx_ratio       # the name SevMan's rules know; see docs/mcp.md for the list
+      unit: ratio
+      arguments:
+        datasourceUid: prometheus
+        queryType: range
+        expr: >-
+          (sum(rate(http_requests_total{service="{{service}}",code=~"5.."}[1m])) or vector(0))
+          / sum(rate(http_requests_total{service="{{service}}"}[1m]))
+        startTime: "{{start}}"
+        endTime: "{{end}}"
+        stepSeconds: "{{step_seconds}}"
+      result: prometheus
+    - server: grafana
+      tool: query_prometheus
+      name: http_request_duration_seconds_p99
+      unit: seconds
+      arguments:
+        datasourceUid: prometheus
+        queryType: range
+        expr: >-
+          histogram_quantile(0.99, sum by (le)
+          (rate(http_request_duration_seconds_bucket{service="{{service}}"}[1m])))
+        startTime: "{{start}}"
+        endTime: "{{end}}"
+        stepSeconds: "{{step_seconds}}"
+      result: prometheus
+
+  logs:                          # result: loki, or records with field paths
+    - server: grafana
+      tool: query_loki_logs
+      arguments:
+        datasourceUid: loki
+        logql: '{service=~"{{services_regex}}"} |~ "(?i)warn|error|fatal"'
+        startRfc3339: "{{start}}"
+        endRfc3339: "{{end}}"
+        limit: "{{limit}}"
+      result:
+        format: records
+        fields: {timestamp: timestamp, message: line, level: labels.level,
+                 service: labels.service}
+
+  traces:
+    - server: tempo
+      tool: search_spans
+      arguments: {service: "{{service}}", status: error, start: "{{start_unix}}",
+                  end: "{{end_unix}}"}
+      result:
+        format: records
+        items: spans
+        fields: {trace_id: traceId, span_id: spanId, parent_span_id: parentSpanId,
+                 service: serviceName, operation: name, start_time: startTimeUnixNano,
+                 duration_ms: durationMs, status: status, attributes: attributes}
+
+  changes:                       # releases and change requests: what changed, and when
+    - server: servicenow
+      tool: list_change_requests
+      arguments: {cmdb_ci: "{{service}}", opened_after: "{{start}}"}
+      result:
+        format: records
+        items: result
+        fields: {deployed_at: start_date, version: u_version, previous_version: u_previous_version,
+                 service: cmdb_ci.display_value, change_summary: short_description,
+                 deployed_by: requested_by.display_value, config_changes: u_config_changes}
+
+  incidents:                     # resolved incidents that resemble this one
+    - server: servicenow
+      tool: search_incidents
+      arguments: {text: "{{query}}"}
+      result:
+        format: records
+        items: result
+        fields: {incident_ref: number, title: short_description, root_cause: u_root_cause,
+                 resolution: close_notes, category: u_category}

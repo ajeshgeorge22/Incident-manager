@@ -88,6 +88,11 @@ escalate the incident to a human.
   * the LLM has no tools that change anything, and its output must pass deterministic grounding checks before use.
 
 * **Telemetry queries:** service names are checked against `^[a-z0-9][a-z0-9-]{0,62}$` before they are placed in PromQL, LogQL or TraceQL, so an alert label cannot alter a query. Query results are size-bounded, parsed defensively, and redacted before they become evidence.
+* **MCP servers** ([mcp.md](mcp.md)), when configured, are used only to read evidence:
+  * SevMan calls only the tools allowlisted per server, and refuses any the server annotates as not read-only or as destructive;
+  * credentials come only from environment variables; a literal value in a credential-like header or variable is refused when the file is loaded;
+  * arguments are filled from fixed placeholders with checked service names and a sanitised search text, and answers are bounded, parsed defensively and redacted like other telemetry;
+  * a failing or slow server yields no evidence (each server call has a time limit) and is logged and counted.
 
 ## Live demo stack (Phase 5)
 

@@ -96,7 +96,7 @@ async def test_forged_and_alg_none_tokens_are_rejected(api: Api) -> None:
         "exp": int((api.clock.now + timedelta(hours=1)).timestamp()),
     }
     forged = jwt.encode(claims, "guessed-secret-guessed-secret-000", algorithm="HS256")
-    unsigned = jwt.encode(claims, key=None, algorithm="none")
+    unsigned = jwt.encode(claims, key=None, algorithm="none")  # type: ignore[arg-type]
     for token in (forged, unsigned):
         r = await api.client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"})
         assert r.status_code == 401

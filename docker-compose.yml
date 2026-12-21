@@ -35,6 +35,9 @@ x-hardened: &hardened
 
 x-app-env: &app-env
   SEVMAN_ENV: ${SEVMAN_ENV:-development}
+  # MCP evidence sources (docs/mcp.md): put your file in deploy/mcp/ and name it here, e.g.
+  # SEVMAN_MCP_CONFIG_PATH=/app/deploy/mcp/org.yaml. Credentials go in deploy/mcp/mcp.env.
+  SEVMAN_MCP_CONFIG_PATH: ${SEVMAN_MCP_CONFIG_PATH:-}
   SEVMAN_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-sevman}:${POSTGRES_PASSWORD:-sevman}@postgres:5432/${POSTGRES_DB:-sevman}
   SEVMAN_REDIS_URL: redis://redis:6379/0
   SEVMAN_LLM_PROVIDER: ${SEVMAN_LLM_PROVIDER:-fake}
@@ -171,6 +174,11 @@ services:
     build: .
     command: ["arq", "app.worker.WorkerSettings"]
     environment: *app-env
+    env_file:
+      - path: deploy/mcp/mcp.env  # MCP credentials, e.g. GRAFANA_MCP_TOKEN=...; not in git
+        required: false
+    volumes:
+      - ./deploy/mcp:/app/deploy/mcp:ro
     depends_on:
       migrate:
         condition: service_completed_successfully

@@ -376,7 +376,7 @@ Every non-terminal state, except `ROLLING_BACK` (which can only escalate), can a
 
 | Component | Initial implementation |
 |---|---|
-| Telemetry (logs, metrics, traces) | Two providers. `simulated`: scenario fixtures (tests, terminal demo). `live`: real Prometheus, Loki and Tempo queries against the demo stack |
+| Telemetry (logs, metrics, traces) | Two providers. `simulated`: scenario fixtures (tests, terminal demo). `live`: real Prometheus, Loki and Tempo queries against the demo stack. Optionally, any kind of evidence from MCP servers (section 14) |
 | Remediation | **Simulated only.** In live mode, actions call the admin API of the local `orders-api` demo container (config, restart, scale, rollback, cache, flags); nothing else is reachable. `remediation_mode` accepts only `simulation` |
 | Demo service and incident | `orders-api` is real code with a real PostgreSQL pool under real load; the *fault* is injected (a release that shrinks the pool), and its deployment history is synthetic |
 | Other six scenarios | Recorded telemetry in the scenario files, played by the in-memory simulator. They have no live demo service, so live mode does not offer them |
@@ -553,3 +553,26 @@ flowchart LR
 ```
 
 [evaluation.md](evaluation.md) explains the measures, the results and their limits.
+
+## 14. Evidence from MCP servers
+
+`SEVMAN_MCP_CONFIG_PATH` names a YAML file that lists an organisation's MCP servers (Streamable
+HTTP or stdio), the tools SevMan may call on each, and *sources*: which tool answers which kind of
+evidence, with which arguments, and how to read the answer. [mcp.md](mcp.md) is the reference.
+
+```mermaid
+flowchart LR
+    agents["Agents"] --> red["RedactingTelemetry"] --> mcp["McpTelemetry"]
+    mcp -- "kind has MCP sources" --> servers["MCP servers<br/>(allowlisted, read-only tools)"]
+    mcp -- "no MCP source for this kind" --> base["Simulated or live provider"]
+```
+
+| Decision | Reason |
+|---|---|
+| MCP only behind `TelemetryProvider` | The agents, grounding checks and evaluation are unchanged; MCP evidence is cited like any other |
+| Read-only: an allowlist per server, and tools annotated as not read-only or destructive are refused | An investigation must never change anything. Changes go only through the approved plan |
+| Per kind, MCP replaces the base provider; past incidents are merged | One source of truth per kind; past incidents from several systems are all useful |
+| Credentials only from environment variables; literal credentials in the file are refused | The file can be reviewed and committed without secrets |
+| A failing server or tool yields no evidence and is logged and counted | Fail closed: less evidence makes escalation to people more likely, never a guess |
+| Evidence IDs name the server (`log:mcp-grafana:...`) | Reviewers can see where each cited fact came from |
+| Tool answers are redacted, and the number of items and the length of each field are limited | They are untrusted input, like log lines |

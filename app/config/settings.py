@@ -9,6 +9,7 @@ instead of silently degrading.
 from __future__ import annotations
 
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
 from pydantic import Field, SecretStr, field_validator, model_validator
@@ -105,6 +106,9 @@ class Settings(BaseSettings):
     # Control-plane base URL per demo service, e.g. {"orders-api": "http://orders-api:8080"}.
     demo_service_urls: dict[str, str] = Field(default_factory=dict)
     demo_admin_token: SecretStr | None = None
+    # YAML file listing the organisation's MCP servers and which tools give which evidence
+    # (docs/mcp.md). Kinds it configures are read over MCP; the rest from the provider above.
+    mcp_config_path: Path | None = None
 
     # --- Self-observability ------------------------------------------------------------------
     # Port for SevMan's own Prometheus metrics (container network only). None = disabled.
@@ -127,6 +131,7 @@ class Settings(BaseSettings):
         "langfuse_host",
         "langfuse_project_id",
         "otel_exporter_otlp_endpoint",
+        "mcp_config_path",
         mode="before",
     )
     @classmethod

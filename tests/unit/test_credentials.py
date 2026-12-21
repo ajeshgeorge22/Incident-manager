@@ -98,7 +98,7 @@ def test_alg_none_token_is_rejected() -> None:
             "nbf": int(T0.timestamp()),
             "exp": int((T0 + timedelta(hours=1)).timestamp()),
         },
-        key=None,
+        key=None,  # type: ignore[arg-type]  # deliberately unsigned: the alg "none" attack
         algorithm="none",
     )
     with pytest.raises(InvalidTokenError):
