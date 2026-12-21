@@ -1,6 +1,6 @@
-# SentinelAI evaluation report
+# SevMan evaluation report
 
-**Result: PASSED** · 70 workflow runs and 57 labelled alerts in 130 s · LLM provider: `fake`
+**Result: PASSED** · 70 workflow runs and 57 labelled alerts in 144 s · LLM provider: `fake`
 
 > The offline `fake` provider returns the rule-based drafts, so these scores measure the rules, the workflow and the safety checks. They say nothing about how well a real language model reasons.
 
@@ -25,8 +25,8 @@
 | Plans that would work, under difficult conditions | 83.9% | reported only | - | the rest is handed to people or fails verification and is then handed over |
 | Workflow failures | 0 | at most 0 | pass | 0 of 70 runs crashed |
 | LLM answers accepted by the grounding checks | 100.0% | reported only | - | 138 calls; the rest fell back to the rule-based answer |
-| Alert to proposed plan (median) | 1374 ms | reported only | - | processing time on this machine, with cases running in parallel |
-| Approval to verified recovery (median) | 669 ms | reported only | - | processing time; waiting between verification checks is simulated |
+| Alert to proposed plan (median) | 1808 ms | reported only | - | processing time on this machine, with cases running in parallel |
+| Approval to verified recovery (median) | 1115 ms | reported only | - | processing time; waiting between verification checks is simulated |
 
 ## Diagnosis per scenario and condition
 

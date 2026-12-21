@@ -34,7 +34,7 @@ def create_app(
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         if settings.metrics_port is not None:
             start_metrics_server(settings.metrics_port)
-        configure_tracing(settings, "sentinelai-api")
+        configure_tracing(settings, "sevman-api")
         try:
             async with factory(settings) as services:
                 app.state.services = services
@@ -44,7 +44,7 @@ def create_app(
             shutdown_tracing()
 
     app = FastAPI(
-        title="SentinelAI",
+        title="SevMan",
         version=__version__,
         description=(
             "Multi-agent AI incident management and autonomous recovery platform. "

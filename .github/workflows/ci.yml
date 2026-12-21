@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  SENTINEL_LLM_PROVIDER: fake
+  SEVMAN_LLM_PROVIDER: fake
   UV_FROZEN: "1"
 
 jobs:
@@ -56,12 +56,12 @@ jobs:
       postgres:
         image: pgvector/pgvector:pg17
         env:
-          POSTGRES_USER: sentinel
-          POSTGRES_PASSWORD: sentinel
-          POSTGRES_DB: sentinel
+          POSTGRES_USER: sevman
+          POSTGRES_PASSWORD: sevman
+          POSTGRES_DB: sevman
         ports: ["5432:5432"]
         options: >-
-          --health-cmd "pg_isready -U sentinel" --health-interval 5s --health-timeout 3s
+          --health-cmd "pg_isready -U sevman" --health-interval 5s --health-timeout 3s
           --health-retries 20
       redis:
         image: redis:7.4-alpine
@@ -71,7 +71,7 @@ jobs:
           --health-retries 20
     env:
       # A test that cannot reach its database fails here; on a laptop it is skipped.
-      SENTINEL_TEST_REQUIRE_SERVICES: "1"
+      SEVMAN_TEST_REQUIRE_SERVICES: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -111,7 +111,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
-      SENTINEL_DEV_SEED_PASSWORD: sentinel-local-demo
+      SEVMAN_DEV_SEED_PASSWORD: sevman-local-demo
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

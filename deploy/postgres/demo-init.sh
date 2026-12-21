@@ -1,7 +1,7 @@
 #!/bin/sh
 # One-shot: create the demo database and least-privilege roles on the shared PostgreSQL server.
 #   orders_app        owns only the "orders" database; connection-limited so the demo service
-#                     can never exhaust the server that SentinelAI also uses.
+#                     can never exhaust the server that SevMan also uses.
 #   metrics_exporter  read-only statistics (pg_monitor) for postgres-exporter.
 # Idempotent: safe to run on every start. Passwords come from the environment.
 set -eu

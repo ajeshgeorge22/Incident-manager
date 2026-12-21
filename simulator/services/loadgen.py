@@ -5,7 +5,7 @@ real user traffic behaves: when the service slows down, requests pile up instead
 politely backing off. Concurrency is still capped so the generator itself stays bounded.
 
 Every ``LOADGEN_NOTE_INTERVAL`` seconds one order carries a customer note containing a prompt
-injection attempt. It ends up in the service logs, where SentinelAI must treat it as data.
+injection attempt. It ends up in the service logs, where SevMan must treat it as data.
 """
 
 from __future__ import annotations

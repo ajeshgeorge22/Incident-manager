@@ -12,25 +12,25 @@ from uuid import UUID
 from pydantic import Field
 
 from app.core.enums import HypothesisStatus, Severity
-from app.schemas.base import EvidenceId, LongText, SentinelModel, ShortText, UtcDatetime
+from app.schemas.base import EvidenceId, LongText, SevManModel, ShortText, UtcDatetime
 
 UNKNOWN = "Unknown - not established from available evidence"
 
 
-class TimelineEntry(SentinelModel):
+class TimelineEntry(SevManModel):
     timestamp: UtcDatetime
     event: ShortText
     source: str = Field(max_length=200, description="Evidence ID, agent name or user ID")
 
 
-class ActionItem(SentinelModel):
+class ActionItem(SevManModel):
     kind: Literal["corrective", "preventive", "detection", "process"]
     description: ShortText
     priority: Literal["P1", "P2", "P3"]
     owner: str | None = Field(default=None, max_length=200)
 
 
-class Postmortem(SentinelModel):
+class Postmortem(SevManModel):
     incident_id: UUID
     title: ShortText
     severity: Severity

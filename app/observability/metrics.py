@@ -3,7 +3,7 @@
 Label values are bounded (node names, agent names, action types, outcomes, route templates):
 never incident IDs, services from untrusted alerts, or free text, so cardinality stays fixed.
 
-The API and the worker each expose these on a separate port (``SENTINEL_METRICS_PORT``) that is
+The API and the worker each expose these on a separate port (``SEVMAN_METRICS_PORT``) that is
 reachable on the container network only, never through the public API port.
 """
 
@@ -45,69 +45,69 @@ class Metrics:
 
         return cls(
             node_duration=histogram(
-                "sentinel_workflow_node_duration_seconds",
+                "sevman_workflow_node_duration_seconds",
                 "Execution time of each LangGraph node (agent)",
                 ("node",),
             ),
             node_failures=counter(
-                "sentinel_workflow_node_failures_total",
+                "sevman_workflow_node_failures_total",
                 "Unexpected errors caught in a workflow node (routed to failure handling)",
                 ("node",),
             ),
             llm_calls=counter(
-                "sentinel_llm_calls_total",
+                "sevman_llm_calls_total",
                 "LLM consultations; outcome=fallback means the rule-based draft was used",
                 ("agent", "provider", "outcome"),
             ),
             llm_tokens=counter(
-                "sentinel_llm_tokens_total", "LLM tokens", ("agent", "provider", "direction")
+                "sevman_llm_tokens_total", "LLM tokens", ("agent", "provider", "direction")
             ),
             llm_cost=counter(
-                "sentinel_llm_cost_usd_total", "Estimated LLM cost in USD", ("agent", "provider")
+                "sevman_llm_cost_usd_total", "Estimated LLM cost in USD", ("agent", "provider")
             ),
             llm_latency=histogram(
-                "sentinel_llm_latency_seconds", "LLM call latency", ("agent", "provider")
+                "sevman_llm_latency_seconds", "LLM call latency", ("agent", "provider")
             ),
             remediation_actions=counter(
-                "sentinel_remediation_actions_total",
+                "sevman_remediation_actions_total",
                 "Remediation tool executions by action type and result",
                 ("action", "outcome"),
             ),
             approval_decisions=counter(
-                "sentinel_approval_decisions_total",
+                "sevman_approval_decisions_total",
                 "Human decisions on recovery plans",
                 ("decision",),
             ),
             verifications=counter(
-                "sentinel_recovery_verifications_total",
+                "sevman_recovery_verifications_total",
                 "Recovery verification results",
                 ("outcome",),
             ),
             investigation_retries=counter(
-                "sentinel_investigation_retries_total", "Targeted re-investigations"
+                "sevman_investigation_retries_total", "Targeted re-investigations"
             ),
             workflow_outcomes=counter(
-                "sentinel_workflow_outcomes_total",
+                "sevman_workflow_outcomes_total",
                 "Terminal workflow outcomes (closed, escalated, ...)",
                 ("outcome",),
             ),
             incidents_detected=counter(
-                "sentinel_incidents_detected_total",
+                "sevman_incidents_detected_total",
                 "New incidents created (duplicates excluded)",
                 ("severity", "category"),
             ),
             telemetry_queries=counter(
-                "sentinel_telemetry_queries_total",
+                "sevman_telemetry_queries_total",
                 "Queries to Prometheus, Loki and Tempo by result",
                 ("source", "outcome"),
             ),
             api_requests=counter(
-                "sentinel_api_requests_total",
+                "sevman_api_requests_total",
                 "API requests by route template and status",
                 ("method", "route", "status"),
             ),
             api_latency=histogram(
-                "sentinel_api_request_duration_seconds",
+                "sevman_api_request_duration_seconds",
                 "API request latency by route template",
                 ("method", "route"),
             ),

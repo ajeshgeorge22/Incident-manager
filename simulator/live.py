@@ -2,9 +2,9 @@
 
 Unlike the fixture launcher (:class:`simulator.world.SimulatedWorld`), this does not return an
 alert. The fault changes the demo service's real behaviour; Prometheus measures it, its alert rule
-fires, and Alertmanager delivers the webhook to SentinelAI, exactly as in production.
+fires, and Alertmanager delivers the webhook to SevMan, exactly as in production.
 
-Operator commands (run where SENTINEL_DEMO_* settings are set, e.g. the worker container):
+Operator commands (run where SEVMAN_DEMO_* settings are set, e.g. the worker container):
 
     python -m simulator.live state orders-api
     python -m simulator.live reset orders-api            # back to the known-good release

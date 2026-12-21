@@ -88,7 +88,7 @@ def plain(text: object) -> str:
 def inert_markdown(document: str) -> str:
     """Keep a report's own layout but disable links, images and raw HTML inside it.
 
-    The postmortem is Markdown built by SentinelAI around text that can come from logs. An image
+    The postmortem is Markdown built by SevMan around text that can come from logs. An image
     would make the operator's browser call an address chosen by whoever wrote the log line.
     """
     text = document.replace("<", "&lt;").replace("![", "!\\[").replace("](", "]\\(")

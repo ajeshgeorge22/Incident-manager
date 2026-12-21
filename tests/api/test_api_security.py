@@ -87,8 +87,8 @@ async def test_tokens_expire_with_the_injected_clock(api: Api) -> None:
 async def test_forged_and_alg_none_tokens_are_rejected(api: Api) -> None:
     claims = {
         "sub": "root",
-        "iss": "sentinelai",
-        "aud": "sentinelai-api",
+        "iss": "sevman",
+        "aud": "sevman-api",
         "ver": 1,
         "jti": "x",
         "iat": int(api.clock.now.timestamp()),

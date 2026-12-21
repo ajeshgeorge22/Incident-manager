@@ -35,13 +35,13 @@ def spans(monkeypatch: pytest.MonkeyPatch) -> Iterator[InMemorySpanExporter]:
 def test_span_sets_the_langfuse_observation_type_and_skips_none(
     spans: InMemorySpanExporter,
 ) -> None:
-    with span("node.detect", "agent", **{"sentinel.node": "detect", "unused": None}):
+    with span("node.detect", "agent", **{"sevman.node": "detect", "unused": None}):
         pass
     [recorded] = spans.get_finished_spans()
     assert recorded.name == "node.detect"
     assert recorded.attributes is not None
     assert recorded.attributes["langfuse.observation.type"] == "agent"
-    assert recorded.attributes["sentinel.node"] == "detect"
+    assert recorded.attributes["sevman.node"] == "detect"
     assert "unused" not in recorded.attributes
 
 
@@ -74,7 +74,7 @@ def test_nested_spans_inherit_the_incident_session(spans: InMemorySpanExporter) 
     }
 
 
-def test_langfuse_receives_only_sentinelai_spans(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_langfuse_receives_only_sevman_spans(monkeypatch: pytest.MonkeyPatch) -> None:
     exporter = InMemorySpanExporter()
     provider = TracerProvider()
     provider.add_span_processor(own_spans_only(SimpleSpanProcessor(exporter)))
@@ -86,7 +86,7 @@ def test_langfuse_receives_only_sentinelai_spans(monkeypatch: pytest.MonkeyPatch
 
 def _counter(action: str, outcome: str) -> float:
     value = REGISTRY.get_sample_value(
-        "sentinel_remediation_actions_total", {"action": action, "outcome": outcome}
+        "sevman_remediation_actions_total", {"action": action, "outcome": outcome}
     )
     return value or 0.0
 
@@ -118,7 +118,7 @@ def test_langfuse_needs_secret_and_project_together() -> None:
         _env_file=None,
         langfuse_host="http://langfuse-web:3000",
         langfuse_secret_key="sk-lf-test",
-        langfuse_project_id="sentinelai",
+        langfuse_project_id="sevman",
     )
     assert s.langfuse_enabled
 

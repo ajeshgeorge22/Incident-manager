@@ -1,6 +1,6 @@
 """LLM providers and prompt-safety helpers. No network: the Anthropic client is stubbed.
 
-The Anthropic tests check how SentinelAI calls the SDK and handles its responses (refusals,
+The Anthropic tests check how SevMan calls the SDK and handles its responses (refusals,
 truncation, usage, fallback model). They do not prove the live API behaves as documented.
 """
 

@@ -58,7 +58,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument(
         "--configured-llm",
         action="store_true",
-        help="use SENTINEL_LLM_PROVIDER instead of the offline provider (may cost money)",
+        help="use SEVMAN_LLM_PROVIDER instead of the offline provider (may cost money)",
     )
     args = parser.parse_args(argv)
 

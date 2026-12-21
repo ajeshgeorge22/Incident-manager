@@ -13,13 +13,13 @@ from uuid import UUID, uuid4
 from pydantic import Field, model_validator
 
 from app.core.enums import ApprovalDecision, Role
-from app.schemas.base import FrozenModel, SentinelModel, UtcDatetime, utcnow
+from app.schemas.base import FrozenModel, SevManModel, UtcDatetime, utcnow
 
 PlanHash = str
 _HASH_FIELD = Field(pattern=r"^[0-9a-f]{64}$")
 
 
-class ApprovalRequest(SentinelModel):
+class ApprovalRequest(SevManModel):
     """Body of the approve / reject / request-changes endpoints."""
 
     plan_version: int = Field(ge=1)

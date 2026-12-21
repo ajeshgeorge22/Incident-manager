@@ -1453,7 +1453,7 @@ wheels = [
 ]
 
 [[package]]
-name = "sentinel-ai"
+name = "sevman"
 version = "0.1.0"
 source = { editable = "." }
 default-groups = ["dashboard", "dev"]

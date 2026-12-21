@@ -40,7 +40,7 @@ class PostmortemNarrative(BaseModel):
     lessons_learned: list[str] = Field(max_length=10)
 
 
-SYSTEM = """You are the postmortem agent of SentinelAI. Write the narrative parts of a blameless
+SYSTEM = """You are the postmortem agent of SevMan. Write the narrative parts of a blameless
 SRE postmortem from the facts provided.
 
 Rules:

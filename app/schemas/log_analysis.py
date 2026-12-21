@@ -6,11 +6,11 @@ from uuid import UUID
 
 from pydantic import Field, model_validator
 
-from app.schemas.base import EvidenceId, SentinelModel, ShortText, UtcDatetime
+from app.schemas.base import EvidenceId, SevManModel, ShortText, UtcDatetime
 from app.schemas.evidence import HistoricalIncidentMatch, LogEntry, TraceSpan
 
 
-class ErrorPattern(SentinelModel):
+class ErrorPattern(SevManModel):
     pattern: ShortText
     occurrences: int = Field(ge=1)
     first_seen: UtcDatetime
@@ -18,7 +18,7 @@ class ErrorPattern(SentinelModel):
     evidence_ids: list[EvidenceId] = Field(min_length=1, max_length=50)
 
 
-class MetricAnomaly(SentinelModel):
+class MetricAnomaly(SevManModel):
     metric: ShortText
     baseline: float
     observed: float
@@ -27,13 +27,13 @@ class MetricAnomaly(SentinelModel):
     evidence_ids: list[EvidenceId] = Field(min_length=1, max_length=20)
 
 
-class TimelineCorrelation(SentinelModel):
+class TimelineCorrelation(SevManModel):
     timestamp: UtcDatetime
     description: ShortText
     evidence_ids: list[EvidenceId] = Field(min_length=1, max_length=20)
 
 
-class LogAnalysis(SentinelModel):
+class LogAnalysis(SevManModel):
     """Evidence summary handed to the Diagnosis Agent.
 
     ``evidence_index`` lists every evidence ID that was actually retrieved. All IDs cited anywhere

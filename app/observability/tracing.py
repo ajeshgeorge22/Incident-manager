@@ -2,16 +2,16 @@
 
 One tracer provider per process, with up to two exporters (both OTLP over HTTP):
 
-* the OpenTelemetry Collector (``SENTINEL_OTEL_EXPORTER_OTLP_ENDPOINT``), which forwards to Tempo;
-* self-hosted Langfuse (``SENTINEL_LANGFUSE_*``), at ``/api/public/otel/v1/traces``. Spans carry
+* the OpenTelemetry Collector (``SEVMAN_OTEL_EXPORTER_OTLP_ENDPOINT``), which forwards to Tempo;
+* self-hosted Langfuse (``SEVMAN_LANGFUSE_*``), at ``/api/public/otel/v1/traces``. Spans carry
   Langfuse's attribute conventions (``langfuse.observation.type``, ``gen_ai.*`` usage, the
   incident ID as ``langfuse.session.id``) so each workflow run appears as an agent trace. Only
-  SentinelAI's own spans go there; the web framework's HTTP spans would bury the agent traces.
+  SevMan's own spans go there; the web framework's HTTP spans would bury the agent traces.
 
 Without either, :func:`span` produces non-recording spans at negligible cost, so instrumented code
 runs unchanged in tests.
 
-Prompt and completion text is exported only when ``SENTINEL_OTEL_CAPTURE_CONTENT=true``. It is the
+Prompt and completion text is exported only when ``SEVMAN_OTEL_CAPTURE_CONTENT=true``. It is the
 same already-redacted text the model saw, but it can still contain log excerpts, so it is off by
 default.
 """
@@ -33,7 +33,7 @@ if TYPE_CHECKING:
 
 ObservationType = Literal["span", "agent", "tool", "generation", "chain", "retriever"]
 
-_TRACER_NAME = "sentinelai"
+_TRACER_NAME = "sevman"
 _SESSION_ID = "langfuse.session.id"
 _MAX_CONTENT = 16_000
 _provider: TracerProvider | None = None

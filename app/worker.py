@@ -43,7 +43,7 @@ async def startup(ctx: dict[str, Any]) -> None:
     configure_logging(settings.log_level, settings.log_json)
     if settings.metrics_port is not None:
         start_metrics_server(settings.metrics_port)
-    configure_tracing(settings, "sentinelai-worker")
+    configure_tracing(settings, "sevman-worker")
     ctx["host"] = await WorkflowHost.open(settings)
     log.info(
         "worker_started", llm_provider=settings.llm_provider, telemetry=settings.telemetry_provider

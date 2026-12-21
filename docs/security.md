@@ -1,4 +1,4 @@
-# SentinelAI Security
+# SevMan Security
 
 This document covers the controls that exist and are tested today (Phases 1–4), and lists what
 is not implemented. The approval boundary is described in
@@ -79,7 +79,7 @@ escalate the incident to a human.
   * validated against strict schemas: label and annotation sizes are bounded, at most 100 alerts per webhook, and service names follow a fixed pattern;
   * an Alertmanager webhook is split into one workflow per firing alert;
   * resolved alerts are ignored: recovery is verified from telemetry, never taken from an alert.
-* **Request bodies** are capped (`SENTINEL_MAX_REQUEST_BYTES`, 512 KiB by default). The cap applies to declared lengths and to chunked uploads.
+* **Request bodies** are capped (`SEVMAN_MAX_REQUEST_BYTES`, 512 KiB by default). The cap applies to declared lengths and to chunked uploads.
 * **Validation errors** report field locations and messages, but never echo the submitted values, which could contain a password or token.
 * **Logs, traces, runbooks and past postmortems are data, never instructions:**
   * secrets are redacted on ingestion;
@@ -95,7 +95,7 @@ escalate the incident to a human.
 * **Remediation path.** The demo backend is just another remediation backend behind the allowlisted tool registry, so every call still passes the approval grant check and the per-action re-validation. 4xx answers become a final failure, while transport errors and 5xx answers are retried within the bounded attempts.
 * **Alertmanager credential.** The `migrate` service provisions an `ingest`-only API key and writes it to a shared volume (`/secrets/alertmanager.key`, owned by the non-root app user). Alertmanager reads it through `credentials_file`. On every start the command keeps a valid key or revokes and replaces it, so the key is never baked into an image or committed.
 * **Self-metrics** (`:9100`) are published only on the compose network, not on the host.
-* **Trace content.** Spans carry metadata, token counts and cost. Prompt and completion text is exported only with `SENTINEL_OTEL_CAPTURE_CONTENT=true`; it is already redacted, but it can contain log excerpts. The local Langfuse profile turns it on for the demo.
+* **Trace content.** Spans carry metadata, token counts and cost. Prompt and completion text is exported only with `SEVMAN_OTEL_CAPTURE_CONTENT=true`; it is already redacted, but it can contain log excerpts. The local Langfuse profile turns it on for the demo.
 * **Fixed local credentials.** `deploy/live.env`, `deploy/langfuse.env` and the compose defaults hold fixed passwords and keys (Grafana, Langfuse, MinIO, ClickHouse, the demo admin token, the demo users) for a laptop demo. None of them is valid in production configuration, and all ports are published on `127.0.0.1` unless `BIND_ADDRESS` is changed.
 
 ## Containers and CI (Phase 8)
@@ -127,18 +127,18 @@ includes `Retry-After`.
 
 * **Error responses** use one shape: `{"error": {"code", "message", "request_id"}}`. An unexpected error returns a generic 500 with the request ID, and the details go to the log only.
 * **Response headers:** every response carries `X-Request-ID`, which is accepted from the client only if it matches a strict pattern. API responses also set `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store` and a restrictive `Content-Security-Policy`.
-* **CORS** is off unless `SENTINEL_CORS_ORIGINS` is set.
-* **Interactive docs** (`/docs`, `/openapi.json`) are disabled when `SENTINEL_ENV=production`.
+* **CORS** is off unless `SEVMAN_CORS_ORIGINS` is set.
+* **Interactive docs** (`/docs`, `/openapi.json`) are disabled when `SEVMAN_ENV=production`.
 
 ## Secrets and configuration
 
 * All secrets come from environment variables (`.env` locally, never committed) and are typed as `SecretStr`, so they never appear in logs or reprs.
-* Empty values count as unset. Docker Compose passes missing variables as empty strings, so `SENTINEL_ANTHROPIC_API_KEY=""` cannot satisfy the "key required" check.
+* Empty values count as unset. Docker Compose passes missing variables as empty strings, so `SEVMAN_ANTHROPIC_API_KEY=""` cannot satisfy the "key required" check.
 * **Production startup refuses:**
   * the development JWT secret, or any secret shorter than 32 characters;
   * a dev seed password;
   * the in-memory rate limiter.
-* Demo users (`SENTINEL_DEV_SEED_PASSWORD`) are created only when `SENTINEL_ENV=development`.
+* Demo users (`SEVMAN_DEV_SEED_PASSWORD`) are created only when `SEVMAN_ENV=development`.
 
 ## Audit
 

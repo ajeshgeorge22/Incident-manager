@@ -1,4 +1,4 @@
-"""SentinelAI's own observability: Prometheus metrics and OpenTelemetry traces (Tempo, Langfuse)."""
+"""SevMan's own observability: Prometheus metrics and OpenTelemetry traces (Tempo, Langfuse)."""
 
 from app.observability.metrics import METRICS, start_metrics_server
 from app.observability.tracing import configure_tracing, shutdown_tracing, span

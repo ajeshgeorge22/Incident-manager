@@ -1,6 +1,6 @@
 """Allowlisted remediation tools.
 
-This module is the only path by which SentinelAI changes anything. Guarantees:
+This module is the only path by which SevMan changes anything. Guarantees:
 
 * Only the seven registered :class:`ActionType` values exist. There is no shell, no arbitrary
   code and no free-form API call.

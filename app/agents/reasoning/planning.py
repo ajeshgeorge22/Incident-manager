@@ -35,7 +35,7 @@ class PlanChoice(BaseModel):
     )
 
 
-SYSTEM = f"""You are the recovery planning agent of SentinelAI. A human operator will review and
+SYSTEM = f"""You are the recovery planning agent of SevMan. A human operator will review and
 approve or reject whatever you recommend; you cannot execute anything.
 
 Choose exactly one of the candidate recovery plans. Every candidate has already been validated

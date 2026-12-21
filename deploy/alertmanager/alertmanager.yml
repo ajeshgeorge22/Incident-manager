@@ -1,18 +1,18 @@
-# Alertmanager -> SentinelAI. The bearer credential is an "ingest"-only API key that the migrate
+# Alertmanager -> SevMan. The bearer credential is an "ingest"-only API key that the migrate
 # step provisions into the shared secrets volume (python -m app.cli apikeys ensure-file ...).
 route:
-  receiver: sentinelai
+  receiver: sevman
   group_by: [alertname, service, env]
   group_wait: 10s
   group_interval: 1m
   repeat_interval: 4h
   routes:
-    # SentinelAI's own health alerts are not incidents for SentinelAI to remediate.
-    - matchers: ['alertname=~"Sentinel.*"']
+    # SevMan's own health alerts are not incidents for SevMan to remediate.
+    - matchers: ['alertname=~"SevMan.*"']
       receiver: "null"
 
 receivers:
-  - name: sentinelai
+  - name: sevman
     webhook_configs:
       - url: http://api:8000/api/v1/incidents/events
         send_resolved: true

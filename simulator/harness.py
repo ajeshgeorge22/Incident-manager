@@ -92,7 +92,7 @@ class SimulationHarness:
         return {
             "version": "4",
             "status": status,
-            "receiver": "sentinelai",
+            "receiver": "sevman",
             "groupKey": f'{{}}:{{alertname="{s.alert.alertname}"}}',
             "alerts": [
                 {

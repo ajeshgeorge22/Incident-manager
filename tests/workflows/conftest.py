@@ -57,7 +57,7 @@ def template_db() -> Iterator[str]:
         service_missing(
             f"PostgreSQL not reachable ({type(exc).__name__}); run: docker compose up -d postgres"
         )
-    name = f"sentinel_wf_tmpl_{uuid.uuid4().hex[:10]}"
+    name = f"sevman_wf_tmpl_{uuid.uuid4().hex[:10]}"
     with admin.connect() as conn:
         conn.execute(text(f'CREATE DATABASE "{name}"'))
     try:
@@ -74,7 +74,7 @@ def template_db() -> Iterator[str]:
 @pytest.fixture
 def db_url(template_db: str) -> Iterator[str]:
     admin = create_engine(ADMIN_URL, isolation_level="AUTOCOMMIT")
-    name = f"sentinel_wf_{uuid.uuid4().hex[:12]}"
+    name = f"sevman_wf_{uuid.uuid4().hex[:12]}"
     with admin.connect() as conn:
         conn.execute(text(f'CREATE DATABASE "{name}" TEMPLATE "{template_db}"'))
     try:

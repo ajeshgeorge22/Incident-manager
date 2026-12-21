@@ -14,10 +14,10 @@ from app.core.enums import (
     Priority,
     Severity,
 )
-from app.schemas.base import EvidenceId, LongText, SentinelModel, ShortText, UtcDatetime, utcnow
+from app.schemas.base import EvidenceId, LongText, SevManModel, ShortText, UtcDatetime, utcnow
 
 
-class Incident(SentinelModel):
+class Incident(SevManModel):
     """A validated incident record."""
 
     incident_id: UUID = Field(default_factory=uuid4)

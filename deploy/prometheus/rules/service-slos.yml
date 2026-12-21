@@ -1,4 +1,4 @@
-# Alert rules. Alertmanager delivers firing alerts to SentinelAI's /api/v1/incidents/events.
+# Alert rules. Alertmanager delivers firing alerts to SevMan's /api/v1/incidents/events.
 groups:
   - name: service-slos
     rules:
@@ -17,12 +17,12 @@ groups:
           description: "HTTP 5xx ratio is {{ $value | humanizePercentage }} (threshold 5%)."
           runbook_url: "https://runbooks.local/{{ $labels.service }}/http-5xx"
 
-  - name: sentinelai-self
+  - name: sevman-self
     rules:
-      # The platform watching the platform: failures of SentinelAI's own workflow.
-      - alert: SentinelWorkflowNodeFailures
-        expr: sum(increase(sentinel_workflow_node_failures_total[10m])) > 0
+      # The platform watching the platform: failures of SevMan's own workflow.
+      - alert: SevManWorkflowNodeFailures
+        expr: sum(increase(sevman_workflow_node_failures_total[10m])) > 0
         labels:
           severity: ticket
         annotations:
-          summary: "SentinelAI workflow nodes failed in the last 10 minutes"
+          summary: "SevMan workflow nodes failed in the last 10 minutes"

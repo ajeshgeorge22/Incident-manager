@@ -342,7 +342,7 @@ def materialize(scenario: Scenario, t0: datetime) -> ScenarioTelemetry:
     alert = AlertmanagerWebhook(
         group_key=f'{{}}:{{alertname="{s.alert.alertname}"}}',
         status="firing",
-        receiver="sentinel-ai",
+        receiver="sevman",
         alerts=[
             AlertmanagerAlert(
                 status="firing",

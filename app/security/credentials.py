@@ -21,7 +21,7 @@ from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
 
 API_KEY_PREFIX = "snt_"
-_AUDIENCE = "sentinelai-api"
+_AUDIENCE = "sevman-api"
 _ALGORITHM = "HS256"
 _hasher = PasswordHasher()
 # Verified against when the username does not exist, so a login takes the same time either way.

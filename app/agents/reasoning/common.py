@@ -84,7 +84,7 @@ async def consult[T: BaseModel, R](
             "gen_ai.system": llm.name,
             "gen_ai.request.model": llm.model,
             "gen_ai.operation.name": "chat",
-            "sentinel.agent": request.agent,
+            "sevman.agent": request.agent,
         },
     ) as current:
         if capture_content():
@@ -135,7 +135,7 @@ def _observe(current: Span, rec: LLMCallRecord) -> None:
         {"input": rec.input_tokens, "output": rec.output_tokens},
     )
     set_json(current, "langfuse.observation.cost_details", {"total": rec.cost_usd})
-    current.set_attribute("sentinel.llm.outcome", rec.outcome)
+    current.set_attribute("sevman.llm.outcome", rec.outcome)
     if rec.outcome == "fallback":
         # Not an incident-handling error: the validated rule-based draft is used instead.
         current.set_attribute("langfuse.observation.level", "WARNING")

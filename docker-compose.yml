@@ -1,4 +1,4 @@
-# SentinelAI local environment.
+# SevMan local environment.
 #
 #   docker compose up -d                                      # core: offline fixture demo
 #   docker compose --env-file deploy/live.env up -d           # + live monitoring stack
@@ -14,7 +14,7 @@
 # are fixed. Every credential below is a LOCAL DEVELOPMENT default. Override them in .env (never
 # commit .env).
 
-name: sentinel-ai
+name: sevman
 
 # Every service: bounded logs, and a few restarts after a crash. Not "always", so the stack does not
 # start by itself when Docker starts.
@@ -34,37 +34,37 @@ x-hardened: &hardened
   security_opt: ["no-new-privileges:true"]
 
 x-app-env: &app-env
-  SENTINEL_ENV: ${SENTINEL_ENV:-development}
-  SENTINEL_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-sentinel}:${POSTGRES_PASSWORD:-sentinel}@postgres:5432/${POSTGRES_DB:-sentinel}
-  SENTINEL_REDIS_URL: redis://redis:6379/0
-  SENTINEL_LLM_PROVIDER: ${SENTINEL_LLM_PROVIDER:-fake}
-  SENTINEL_LLM_MODEL: ${SENTINEL_LLM_MODEL:-claude-opus-5-5}
-  SENTINEL_ANTHROPIC_API_KEY: ${SENTINEL_ANTHROPIC_API_KEY:-}
-  SENTINEL_JWT_SECRET: ${SENTINEL_JWT_SECRET:-dev-only-insecure-jwt-secret-change-me-0000}
-  SENTINEL_DEV_SEED_PASSWORD: ${SENTINEL_DEV_SEED_PASSWORD:-}
-  SENTINEL_WORKFLOW_DISPATCH: arq
-  SENTINEL_RATE_LIMIT_BACKEND: redis
+  SEVMAN_ENV: ${SEVMAN_ENV:-development}
+  SEVMAN_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-sevman}:${POSTGRES_PASSWORD:-sevman}@postgres:5432/${POSTGRES_DB:-sevman}
+  SEVMAN_REDIS_URL: redis://redis:6379/0
+  SEVMAN_LLM_PROVIDER: ${SEVMAN_LLM_PROVIDER:-fake}
+  SEVMAN_LLM_MODEL: ${SEVMAN_LLM_MODEL:-claude-opus-5-5}
+  SEVMAN_ANTHROPIC_API_KEY: ${SEVMAN_ANTHROPIC_API_KEY:-}
+  SEVMAN_JWT_SECRET: ${SEVMAN_JWT_SECRET:-dev-only-insecure-jwt-secret-change-me-0000}
+  SEVMAN_DEV_SEED_PASSWORD: ${SEVMAN_DEV_SEED_PASSWORD:-}
+  SEVMAN_WORKFLOW_DISPATCH: arq
+  SEVMAN_RATE_LIMIT_BACKEND: redis
   # Telemetry: "simulated" (fixtures) or "live" (Prometheus/Loki/Tempo + demo services).
-  SENTINEL_TELEMETRY_PROVIDER: ${SENTINEL_TELEMETRY_PROVIDER:-simulated}
-  SENTINEL_PROMETHEUS_URL: http://prometheus:9090
-  SENTINEL_LOKI_URL: http://loki:3100
-  SENTINEL_TEMPO_URL: http://tempo:3200
-  SENTINEL_DEMO_SERVICE_URLS: '{"orders-api": "http://orders-api:8080"}'
-  SENTINEL_DEMO_ADMIN_TOKEN: ${DEMO_ADMIN_TOKEN:-dev-only-demo-admin-token-0000}
-  SENTINEL_VERIFICATION_ATTEMPTS: ${SENTINEL_VERIFICATION_ATTEMPTS:-3}
-  SENTINEL_VERIFICATION_INTERVAL_SECONDS: ${SENTINEL_VERIFICATION_INTERVAL_SECONDS:-15}
+  SEVMAN_TELEMETRY_PROVIDER: ${SEVMAN_TELEMETRY_PROVIDER:-simulated}
+  SEVMAN_PROMETHEUS_URL: http://prometheus:9090
+  SEVMAN_LOKI_URL: http://loki:3100
+  SEVMAN_TEMPO_URL: http://tempo:3200
+  SEVMAN_DEMO_SERVICE_URLS: '{"orders-api": "http://orders-api:8080"}'
+  SEVMAN_DEMO_ADMIN_TOKEN: ${DEMO_ADMIN_TOKEN:-dev-only-demo-admin-token-0000}
+  SEVMAN_VERIFICATION_ATTEMPTS: ${SEVMAN_VERIFICATION_ATTEMPTS:-3}
+  SEVMAN_VERIFICATION_INTERVAL_SECONDS: ${SEVMAN_VERIFICATION_INTERVAL_SECONDS:-15}
   # Self-observability. Metrics port is reachable on the compose network only.
-  SENTINEL_METRICS_PORT: "9100"
-  SENTINEL_OTEL_EXPORTER_OTLP_ENDPOINT: ${SENTINEL_OTEL_EXPORTER_OTLP_ENDPOINT:-}
-  SENTINEL_OTEL_CAPTURE_CONTENT: ${SENTINEL_OTEL_CAPTURE_CONTENT:-false}
-  SENTINEL_LANGFUSE_HOST: ${SENTINEL_LANGFUSE_HOST:-}
-  SENTINEL_LANGFUSE_PROJECT_ID: ${LANGFUSE_PROJECT_ID:-sentinelai}
-  SENTINEL_LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-sk-lf-sentinel-local-dev-0000}
+  SEVMAN_METRICS_PORT: "9100"
+  SEVMAN_OTEL_EXPORTER_OTLP_ENDPOINT: ${SEVMAN_OTEL_EXPORTER_OTLP_ENDPOINT:-}
+  SEVMAN_OTEL_CAPTURE_CONTENT: ${SEVMAN_OTEL_CAPTURE_CONTENT:-false}
+  SEVMAN_LANGFUSE_HOST: ${SEVMAN_LANGFUSE_HOST:-}
+  SEVMAN_LANGFUSE_PROJECT_ID: ${LANGFUSE_PROJECT_ID:-sevman}
+  SEVMAN_LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-sk-lf-sevman-local-dev-0000}
 
 x-langfuse-env: &langfuse-env
   DATABASE_URL: postgresql://langfuse:${LANGFUSE_DB_PASSWORD:-langfuse-local-dev}@langfuse-postgres:5432/langfuse
   NEXTAUTH_URL: http://localhost:${LANGFUSE_PORT:-3001}
-  SALT: ${LANGFUSE_SALT:-sentinel-local-dev-salt}
+  SALT: ${LANGFUSE_SALT:-sevman-local-dev-salt}
   ENCRYPTION_KEY: ${LANGFUSE_ENCRYPTION_KEY:-5e6e7e1d0c0ffee05e6e7e1d0c0ffee05e6e7e1d0c0ffee05e6e7e1d0c0ffee0}
   TELEMETRY_ENABLED: "false"
   CLICKHOUSE_MIGRATION_URL: clickhouse://langfuse-clickhouse:9000
@@ -96,12 +96,12 @@ services:
   postgres:
     <<: *service
     image: pgvector/pgvector:pg17
-    # SentinelAI, its checkpointer and the demo database share this server.
+    # SevMan, its checkpointer and the demo database share this server.
     command: ["postgres", "-c", "max_connections=200"]
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-sentinel}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sentinel}
-      POSTGRES_DB: ${POSTGRES_DB:-sentinel}
+      POSTGRES_USER: ${POSTGRES_USER:-sevman}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sevman}
+      POSTGRES_DB: ${POSTGRES_DB:-sevman}
     ports:
       - "${BIND_ADDRESS:-127.0.0.1}:${POSTGRES_PORT:-5432}:5432"
     volumes:
@@ -141,7 +141,7 @@ services:
         --path /secrets/alertmanager.key
     environment: *app-env
     volumes:
-      - sentinel-secrets:/secrets
+      - sevman-secrets:/secrets
     depends_on:
       postgres:
         condition: service_healthy
@@ -190,7 +190,7 @@ services:
       context: .
       target: dashboard
     environment:
-      SENTINEL_API_URL: http://api:8000
+      SEVMAN_API_URL: http://api:8000
     ports:
       - "${BIND_ADDRESS:-127.0.0.1}:${DASHBOARD_PORT:-8501}:8501"
     depends_on:
@@ -211,9 +211,9 @@ services:
     entrypoint: ["sh", "/init/demo-init.sh"]
     environment:
       PGHOST: postgres
-      PGUSER: ${POSTGRES_USER:-sentinel}
-      PGPASSWORD: ${POSTGRES_PASSWORD:-sentinel}
-      PGDATABASE: ${POSTGRES_DB:-sentinel}
+      PGUSER: ${POSTGRES_USER:-sevman}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-sevman}
+      PGDATABASE: ${POSTGRES_DB:-sevman}
       ORDERS_DB_PASSWORD: ${ORDERS_DB_PASSWORD:-orders-local-dev}
       EXPORTER_DB_PASSWORD: ${EXPORTER_DB_PASSWORD:-exporter-local-dev}
     volumes:
@@ -296,7 +296,7 @@ services:
       - "${BIND_ADDRESS:-127.0.0.1}:${ALERTMANAGER_PORT:-9093}:9093"
     volumes:
       - ./deploy/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
-      - sentinel-secrets:/secrets:ro
+      - sevman-secrets:/secrets:ro
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -339,7 +339,7 @@ services:
     image: grafana/grafana:12.1.1
     environment:
       GF_SECURITY_ADMIN_USER: admin
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-sentinel-grafana-dev}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-sevman-grafana-dev}
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_ANALYTICS_REPORTING_ENABLED: "false"
       GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
@@ -448,18 +448,18 @@ services:
     image: docker.langfuse.com/langfuse/langfuse:${LANGFUSE_IMAGE_TAG:-4.101.0}
     environment:
       <<: *langfuse-env
-      NEXTAUTH_SECRET: ${LANGFUSE_NEXTAUTH_SECRET:-sentinel-local-dev-nextauth-secret}
+      NEXTAUTH_SECRET: ${LANGFUSE_NEXTAUTH_SECRET:-sevman-local-dev-nextauth-secret}
       AUTH_DISABLE_SIGNUP: "true"
       # Headless initialization: org, project, API keys and an admin user (local dev values).
-      LANGFUSE_INIT_ORG_ID: sentinel
-      LANGFUSE_INIT_ORG_NAME: SentinelAI
-      LANGFUSE_INIT_PROJECT_ID: ${LANGFUSE_PROJECT_ID:-sentinelai}
-      LANGFUSE_INIT_PROJECT_NAME: SentinelAI
-      LANGFUSE_INIT_PROJECT_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-pk-lf-sentinel-local-dev-0000}
-      LANGFUSE_INIT_PROJECT_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-sk-lf-sentinel-local-dev-0000}
-      LANGFUSE_INIT_USER_EMAIL: ${LANGFUSE_ADMIN_EMAIL:-admin@sentinel.local}
+      LANGFUSE_INIT_ORG_ID: sevman
+      LANGFUSE_INIT_ORG_NAME: SevMan
+      LANGFUSE_INIT_PROJECT_ID: ${LANGFUSE_PROJECT_ID:-sevman}
+      LANGFUSE_INIT_PROJECT_NAME: SevMan
+      LANGFUSE_INIT_PROJECT_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-pk-lf-sevman-local-dev-0000}
+      LANGFUSE_INIT_PROJECT_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-sk-lf-sevman-local-dev-0000}
+      LANGFUSE_INIT_USER_EMAIL: ${LANGFUSE_ADMIN_EMAIL:-admin@sevman.local}
       LANGFUSE_INIT_USER_NAME: admin
-      LANGFUSE_INIT_USER_PASSWORD: ${LANGFUSE_ADMIN_PASSWORD:-sentinel-langfuse-dev}
+      LANGFUSE_INIT_USER_PASSWORD: ${LANGFUSE_ADMIN_PASSWORD:-sevman-langfuse-dev}
     ports:
       - "${BIND_ADDRESS:-127.0.0.1}:${LANGFUSE_PORT:-3001}:3000"
     depends_on: *langfuse-deps
@@ -467,7 +467,7 @@ services:
 volumes:
   postgres-data:
   redis-data:
-  sentinel-secrets:
+  sevman-secrets:
   prometheus-data:
   loki-data:
   grafana-data:

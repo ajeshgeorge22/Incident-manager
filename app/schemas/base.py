@@ -10,7 +10,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 from app.core.enums import EvidenceKind
 
 
-class SentinelModel(BaseModel):
+class SevManModel(BaseModel):
     """Base for all schemas.
 
     ``extra="forbid"`` matters for LLM output: a model cannot smuggle undeclared fields (such as
@@ -20,7 +20,7 @@ class SentinelModel(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, use_enum_values=False)
 
 
-class FrozenModel(SentinelModel):
+class FrozenModel(SevManModel):
     """Immutable schema for records that must not change after creation."""
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, frozen=True)

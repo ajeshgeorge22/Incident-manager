@@ -21,7 +21,7 @@ from app.security.credentials import (
 from tests.conftest import T0
 
 SECRET = "unit-test-secret-of-sufficient-length-000"
-ISSUER = "sentinelai"
+ISSUER = "sevman"
 
 
 def _token(**overrides: object) -> str:
@@ -91,7 +91,7 @@ def test_alg_none_token_is_rejected() -> None:
         {
             "sub": "admin",
             "iss": ISSUER,
-            "aud": "sentinelai-api",
+            "aud": "sevman-api",
             "ver": 1,
             "jti": "x",
             "iat": int(T0.timestamp()),

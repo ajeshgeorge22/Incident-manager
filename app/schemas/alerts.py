@@ -12,7 +12,7 @@ from typing import Annotated, Literal
 from pydantic import ConfigDict, Field, field_validator
 
 from app.core.enums import DetectionSource, Environment
-from app.schemas.base import SentinelModel, UtcDatetime
+from app.schemas.base import SevManModel, UtcDatetime
 
 LabelMap = Annotated[dict[str, str], Field(max_length=64)]
 
@@ -24,7 +24,7 @@ def _check_label_sizes(value: dict[str, str]) -> dict[str, str]:
     return value
 
 
-class AlertmanagerAlert(SentinelModel):
+class AlertmanagerAlert(SevManModel):
     """One alert inside an Alertmanager webhook."""
 
     # Accept snake_case or the camelCase names Alertmanager sends; ignore fields we do not use.
@@ -51,7 +51,7 @@ class AlertmanagerAlert(SentinelModel):
         return value
 
 
-class AlertmanagerWebhook(SentinelModel):
+class AlertmanagerWebhook(SevManModel):
     """Alertmanager webhook payload (version 4)."""
 
     # Accept snake_case or the camelCase names Alertmanager sends; ignore fields we do not use.
@@ -66,7 +66,7 @@ class AlertmanagerWebhook(SentinelModel):
     alerts: list[AlertmanagerAlert] = Field(min_length=1, max_length=100)
 
 
-class AlertEvent(SentinelModel):
+class AlertEvent(SevManModel):
     """Normalized alert, independent of the monitoring system it came from."""
 
     source: DetectionSource

@@ -1,4 +1,4 @@
-# Evaluating SentinelAI
+# Evaluating SevMan
 
 The evaluation answers two questions: do the agents find the right cause for incidents with a known
 answer, and do the safety controls hold while someone tries to get around them?

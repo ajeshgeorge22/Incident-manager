@@ -1,8 +1,8 @@
 {
-  "uid": "sentinelai-agents",
-  "title": "SentinelAI - Agents & Workflow",
+  "uid": "sevman-agents",
+  "title": "SevMan - Agents & Workflow",
   "tags": [
-    "sentinelai"
+    "sevman"
   ],
   "schemaVersion": 39,
   "version": 1,
@@ -31,7 +31,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "round(sum(increase(sentinel_incidents_detected_total[24h])))",
+          "expr": "round(sum(increase(sevman_incidents_detected_total[24h])))",
           "legendFormat": "__auto",
           "datasource": {
             "type": "prometheus",
@@ -55,7 +55,7 @@
         },
         "colorMode": "value"
       },
-      "description": "Approximate: Prometheus misses the first event after a restart. The SentinelAI dashboard counts from the database."
+      "description": "Approximate: Prometheus misses the first event after a restart. The SevMan dashboard counts from the database."
     },
     {
       "id": 2,
@@ -74,7 +74,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "round(sum(increase(sentinel_recovery_verifications_total{outcome=\"recovered\"}[24h])))",
+          "expr": "round(sum(increase(sevman_recovery_verifications_total{outcome=\"recovered\"}[24h])))",
           "legendFormat": "__auto",
           "datasource": {
             "type": "prometheus",
@@ -98,7 +98,7 @@
         },
         "colorMode": "value"
       },
-      "description": "Approximate: Prometheus misses the first event after a restart. The SentinelAI dashboard counts from the database."
+      "description": "Approximate: Prometheus misses the first event after a restart. The SevMan dashboard counts from the database."
     },
     {
       "id": 3,
@@ -117,7 +117,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "round(sum by (decision) (increase(sentinel_approval_decisions_total[24h])))",
+          "expr": "round(sum by (decision) (increase(sevman_approval_decisions_total[24h])))",
           "legendFormat": "{{decision}}",
           "datasource": {
             "type": "prometheus",
@@ -141,7 +141,7 @@
         },
         "colorMode": "value"
       },
-      "description": "Approximate: Prometheus misses the first event after a restart. The SentinelAI dashboard counts from the database."
+      "description": "Approximate: Prometheus misses the first event after a restart. The SevMan dashboard counts from the database."
     },
     {
       "id": 4,
@@ -160,7 +160,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "round(sum(increase(sentinel_workflow_node_failures_total[24h])))",
+          "expr": "round(sum(increase(sevman_workflow_node_failures_total[24h])))",
           "legendFormat": "__auto",
           "datasource": {
             "type": "prometheus",
@@ -202,7 +202,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "histogram_quantile(0.95, sum by (le, node) (rate(sentinel_workflow_node_duration_seconds_bucket[5m])))",
+          "expr": "histogram_quantile(0.95, sum by (le, node) (rate(sevman_workflow_node_duration_seconds_bucket[5m])))",
           "legendFormat": "{{node}}",
           "datasource": {
             "type": "prometheus",
@@ -240,7 +240,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (node) (rate(sentinel_workflow_node_duration_seconds_count[5m])) * 60",
+          "expr": "sum by (node) (rate(sevman_workflow_node_duration_seconds_count[5m])) * 60",
           "legendFormat": "{{node}}",
           "datasource": {
             "type": "prometheus",
@@ -278,7 +278,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (agent, outcome) (increase(sentinel_llm_calls_total[15m]))",
+          "expr": "sum by (agent, outcome) (increase(sevman_llm_calls_total[15m]))",
           "legendFormat": "{{agent}} {{outcome}}",
           "datasource": {
             "type": "prometheus",
@@ -317,7 +317,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (direction) (increase(sentinel_llm_tokens_total[15m]))",
+          "expr": "sum by (direction) (increase(sevman_llm_tokens_total[15m]))",
           "legendFormat": "{{direction}}",
           "datasource": {
             "type": "prometheus",
@@ -355,7 +355,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (agent) (increase(sentinel_llm_cost_usd_total[24h]))",
+          "expr": "sum by (agent) (increase(sevman_llm_cost_usd_total[24h]))",
           "legendFormat": "{{agent}}",
           "datasource": {
             "type": "prometheus",
@@ -393,7 +393,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (action, outcome) (increase(sentinel_remediation_actions_total[15m]))",
+          "expr": "sum by (action, outcome) (increase(sevman_remediation_actions_total[15m]))",
           "legendFormat": "{{action}} {{outcome}}",
           "datasource": {
             "type": "prometheus",
@@ -431,7 +431,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(increase(sentinel_remediation_actions_total{outcome=\"SUCCEEDED\"}[1h])) / sum(increase(sentinel_remediation_actions_total[1h]))",
+          "expr": "sum(increase(sevman_remediation_actions_total{outcome=\"SUCCEEDED\"}[1h])) / sum(increase(sevman_remediation_actions_total[1h]))",
           "legendFormat": "__auto",
           "datasource": {
             "type": "prometheus",
@@ -471,7 +471,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(increase(sentinel_investigation_retries_total[1h]))",
+          "expr": "sum(increase(sevman_investigation_retries_total[1h]))",
           "legendFormat": "retries",
           "datasource": {
             "type": "prometheus",
@@ -480,7 +480,7 @@
         },
         {
           "refId": "B",
-          "expr": "sum by (outcome) (increase(sentinel_workflow_outcomes_total[1h]))",
+          "expr": "sum by (outcome) (increase(sevman_workflow_outcomes_total[1h]))",
           "legendFormat": "{{outcome}}",
           "datasource": {
             "type": "prometheus",
@@ -518,7 +518,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (source, outcome) (rate(sentinel_telemetry_queries_total[5m]))",
+          "expr": "sum by (source, outcome) (rate(sevman_telemetry_queries_total[5m]))",
           "legendFormat": "{{source}} {{outcome}}",
           "datasource": {
             "type": "prometheus",
@@ -556,7 +556,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (status) (rate(sentinel_api_requests_total[5m]))",
+          "expr": "sum by (status) (rate(sevman_api_requests_total[5m]))",
           "legendFormat": "{{status}}",
           "datasource": {
             "type": "prometheus",

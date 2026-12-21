@@ -77,7 +77,7 @@ def test_alertmanager_payload_parses_with_aliases() -> None:
         "version": "4",
         "groupKey": '{}:{alertname="X"}',
         "status": "firing",
-        "receiver": "sentinel-ai",
+        "receiver": "sevman",
         "alerts": [
             {
                 "status": "firing",

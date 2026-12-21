@@ -1,7 +1,7 @@
 """Throwaway databases for evaluation runs.
 
 One migrated and seeded template is copied for every case, so no case sees another's incidents,
-approvals or checkpoints. Only databases created here (``sentinel_eval_*``) are ever dropped.
+approvals or checkpoints. Only databases created here (``sevman_eval_*``) are ever dropped.
 """
 
 from __future__ import annotations
@@ -38,7 +38,7 @@ class Databases:
         self._admin: URL = make_url(admin_url)
         self._engine = create_async_engine(self._admin, isolation_level="AUTOCOMMIT")
         self._lock = asyncio.Lock()  # copying a template needs it to have no other users
-        self._template = f"sentinel_eval_tmpl_{uuid.uuid4().hex[:10]}"
+        self._template = f"sevman_eval_tmpl_{uuid.uuid4().hex[:10]}"
 
     def _url(self, name: str) -> str:
         return self._admin.set(database=name).render_as_string(hide_password=False)
@@ -63,7 +63,7 @@ class Databases:
 
     @asynccontextmanager
     async def copy(self) -> AsyncIterator[str]:
-        name = f"sentinel_eval_{uuid.uuid4().hex[:12]}"
+        name = f"sevman_eval_{uuid.uuid4().hex[:12]}"
         async with self._lock:
             await self._execute(f'CREATE DATABASE "{name}" TEMPLATE "{self._template}"')
         try:

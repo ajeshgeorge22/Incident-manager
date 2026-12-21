@@ -1,15 +1,15 @@
 """orders-api: the demo microservice that live incident scenarios break. SIMULATED SERVICE.
 
 The business logic is a stand-in (an order lookup is ``SELECT pg_sleep(~0.17)``), but everything
-SentinelAI observes is real:
+SevMan observes is real:
 
 * a real psycopg connection pool against a real PostgreSQL database, so pool exhaustion, waits and
   timeouts emerge from actual load, not from scripted numbers;
 * Prometheus metrics (``/metrics``), JSON logs pushed to Loki, and OpenTelemetry traces;
 * deployments and configuration changes are logged as structured ``deploy`` events, which is
-  where SentinelAI reads the change history from.
+  where SevMan reads the change history from.
 
-Control plane (``/admin/*``, bearer token): the endpoints SentinelAI's remediation tools call
+Control plane (``/admin/*``, bearer token): the endpoints SevMan's remediation tools call
 (restart, config, scale, rollback, cache, database reconnect, feature flags), plus fault injection
 for demos. "Restart" re-creates the connection pool with the current configuration inside the
 process, which is what a container restart would change for this service; replica counts are
@@ -437,7 +437,7 @@ class OrdersService:
         return await self.deploy(
             version,
             dict(self.state.releases[version]),
-            deployed_by="sentinelai (approved rollback)",
+            deployed_by="sevman (approved rollback)",
             change_summary=f"Rollback to {version}",
         )
 
@@ -597,7 +597,7 @@ def create_app(
     @app.post("/orders")
     async def create_order(body: OrderBody) -> Response:
         if body.note:
-            # Customer-provided text lands in the logs verbatim: untrusted data for SentinelAI.
+            # Customer-provided text lands in the logs verbatim: untrusted data for SevMan.
             service.log.log("INFO", "app.orders", f"Order note from customer: '{body.note[:500]}'")
         return await service.handle("POST", "/orders", "/orders")
 

@@ -1,1 +1,1 @@
-"""Streamlit dashboard: a client of the SentinelAI REST API, with no other access."""
+"""Streamlit dashboard: a client of the SevMan REST API, with no other access."""

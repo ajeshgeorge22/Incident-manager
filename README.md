@@ -1,10 +1,10 @@
-# SentinelAI
+# SevMan
 
 [![CI](https://github.com/ajeshgeorge22/Incident-manager/actions/workflows/ci.yml/badge.svg)](https://github.com/ajeshgeorge22/Incident-manager/actions/workflows/ci.yml)
 
 **Multi-agent AI incident management with a human in control.**
 
-SentinelAI receives a monitoring alert, investigates logs, metrics and traces, finds the probable
+SevMan receives a monitoring alert, investigates logs, metrics and traces, finds the probable
 root cause, and proposes a recovery plan. It then **waits for a person to approve**. Only after
 that does it run the plan, check that the service recovered, and write the postmortem.
 
@@ -89,7 +89,7 @@ Compose. The core stack uses about 600 MB of memory. No API key is needed.
 ```bash
 git clone https://github.com/ajeshgeorge22/Incident-manager.git && cd Incident-manager
 cp .env.example .env
-# Edit .env and choose a password for the demo users:  SENTINEL_DEV_SEED_PASSWORD=...
+# Edit .env and choose a password for the demo users:  SEVMAN_DEV_SEED_PASSWORD=...
 docker compose up -d --build
 ```
 
@@ -117,7 +117,7 @@ Interactive API documentation is at <http://localhost:8000/docs>. All ports list
 only (`BIND_ADDRESS`); the demo credentials are public, so do not expose this stack to a network.
 
 Stop the stack with `docker compose down`. Adding `-v` also deletes its data. To check a running
-stack from end to end: `uv run python scripts/smoke.py` (with `SENTINEL_DEV_SEED_PASSWORD` set).
+stack from end to end: `uv run python scripts/smoke.py` (with `SEVMAN_DEV_SEED_PASSWORD` set).
 
 ## Screenshots
 
@@ -125,7 +125,7 @@ stack from end to end: `uv run python scripts/smoke.py` (with `SENTINEL_DEV_SEED
 |---|---|
 | **Overview**<br/>![Overview](docs/images/overview.png) | **Execution and recovery checks**<br/>![Execution](docs/images/execution.png) |
 | **Recovery plan and decision**<br/>![Recovery plan](docs/images/plan.png) | **Postmortem**<br/>![Postmortem](docs/images/postmortem.png) |
-| **Workflow: the path taken, including a failed recovery check**<br/>![Workflow](docs/images/workflow.png) | |
+| **Workflow: the path an incident took**<br/>![Workflow](docs/images/workflow.png) | |
 | **Live demo service in Grafana, two incidents**<br/>![Grafana](docs/images/grafana-orders.png) | **One recovery as a trace in Langfuse**<br/>![Langfuse](docs/images/langfuse.png) |
 
 ## Scenarios
@@ -168,7 +168,7 @@ method and its limits.
 
 ```bash
 API=http://localhost:8000/api/v1
-token() { curl -s -X POST $API/auth/token -d "username=$1&password=$SENTINEL_DEV_SEED_PASSWORD" \
+token() { curl -s -X POST $API/auth/token -d "username=$1&password=$SEVMAN_DEV_SEED_PASSWORD" \
           | python3 -c "import sys,json; print(json.load(sys.stdin)['access_token'])"; }
 BOB=$(token bob); ALICE=$(token alice)
 
@@ -199,7 +199,7 @@ body.
 The `observability` profile adds a demo service and a monitoring stack. `orders-api` is a small
 FastAPI service with a real PostgreSQL connection pool, under constant load from `loadgen`.
 Prometheus scrapes it, its logs go to Loki and its traces (through the OpenTelemetry Collector) to
-Tempo. A Prometheus alert rule fires through Alertmanager into SentinelAI's webhook, so detection
+Tempo. A Prometheus alert rule fires through Alertmanager into SevMan's webhook, so detection
 starts from a real alert, not from the simulator.
 
 ```bash
@@ -222,11 +222,11 @@ curl -s "$API/incidents?status=AWAITING_APPROVAL" -H "Authorization: Bearer $BOB
 
 | URL | What |
 |---|---|
-| <http://localhost:8501> | SentinelAI dashboard (demo users above; password in `deploy/live.env`) |
-| <http://localhost:3000> | Grafana (`admin` / `sentinel-grafana-dev`): *SentinelAI* and *orders-api* dashboards, Loki and Tempo linked by trace ID |
+| <http://localhost:8501> | SevMan dashboard (demo users above; password in `deploy/live.env`) |
+| <http://localhost:3000> | Grafana (`admin` / `sevman-grafana-dev`): *SevMan* and *orders-api* dashboards, Loki and Tempo linked by trace ID |
 | <http://localhost:9090> | Prometheus (alert rules under *Alerts*) |
 | <http://localhost:9093> | Alertmanager |
-| <http://localhost:3001> | Langfuse (`admin@sentinel.local` / `sentinel-langfuse-dev`): one trace per workflow run, grouped by incident as a session |
+| <http://localhost:3001> | Langfuse (`admin@sevman.local` / `sevman-langfuse-dev`): one trace per workflow run, grouped by incident as a session |
 
 Demo service controls (inside the stack):
 `docker compose --env-file deploy/live.env exec worker python -m simulator.live state orders-api`
@@ -257,9 +257,9 @@ The default `fake` provider is offline and free. To reason with Claude (`claude-
 `.env`:
 
 ```bash
-SENTINEL_LLM_PROVIDER=anthropic
-SENTINEL_ANTHROPIC_API_KEY=...        # from the Claude Console
-SENTINEL_LLM_EFFORT=high              # low | medium | high | xhigh | max
+SEVMAN_LLM_PROVIDER=anthropic
+SEVMAN_ANTHROPIC_API_KEY=...        # from the Claude Console
+SEVMAN_LLM_EFFORT=high              # low | medium | high | xhigh | max
 ```
 
 Every Claude answer still passes the same deterministic checks. If Claude is unreachable, declines,
@@ -275,15 +275,15 @@ docker compose up -d postgres redis
 uv run alembic upgrade head
 uv run python -m app.cli users add me --role admin
 # Single process: the API runs workflows itself (no worker needed).
-SENTINEL_WORKFLOW_DISPATCH=inline uv run uvicorn app.main:app --reload
+SEVMAN_WORKFLOW_DISPATCH=inline uv run uvicorn app.main:app --reload
 ```
 
-With `SENTINEL_WORKFLOW_DISPATCH=arq` (the default), run the worker too:
+With `SEVMAN_WORKFLOW_DISPATCH=arq` (the default), run the worker too:
 `uv run arq app.worker.WorkerSettings`. arq's signal handling needs Linux or macOS, so on Windows
 use the `worker` container or inline mode.
 
 Run the dashboard against a local API with `uv run streamlit run dashboard/app.py`
-(`SENTINEL_API_URL` defaults to `http://127.0.0.1:8000`). On Windows, use `127.0.0.1` instead of
+(`SEVMAN_API_URL` defaults to `http://127.0.0.1:8000`). On Windows, use `127.0.0.1` instead of
 `localhost` in connection URLs: `localhost` tries IPv6 first, which adds 2 seconds per connection.
 
 ### Tests and checks
@@ -304,7 +304,7 @@ uv run mypy app simulator dashboard evaluation scripts tests
 Integration tests create a temporary database, apply the migrations and drop it afterwards.
 Workflow and API tests give every test its own copy of a migrated template database. If
 PostgreSQL (or, for the worker test, Redis) is not reachable, those tests are skipped; with
-`SENTINEL_TEST_REQUIRE_SERVICES=1`, as in CI, they fail instead.
+`SEVMAN_TEST_REQUIRE_SERVICES=1`, as in CI, they fail instead.
 
 GitHub Actions ([ci.yml](.github/workflows/ci.yml)) runs the same on every push and pull request:
 lint and types, all test suites, the agent evaluation with its targets, and every scenario through
@@ -314,7 +314,7 @@ a freshly built Docker stack. It needs no secrets.
 
 ```
 app/
-  config/        environment-based settings (SENTINEL_*)
+  config/        environment-based settings (SEVMAN_*)
   core/          enums, incident state machine, canonical hashing, logging
   schemas/       Pydantic contracts: alerts, evidence, incident, diagnosis, recovery, approval, ...
   models/        SQLAlchemy models (12 tables)
@@ -351,7 +351,7 @@ docs/            demo.md, architecture.md, security.md, evaluation.md, images/
 ## Limitations
 
 * **Simulated remediation only.** There is no connector to Kubernetes, a cloud provider or a CI/CD
-  system. `SENTINEL_REMEDIATION_MODE` accepts only `simulation`.
+  system. `SEVMAN_REMEDIATION_MODE` accepts only `simulation`.
 * **Not tested with a real language model.** The Claude provider is implemented and tested against
   a stub, but has never been run against the real API here. All published results come from the
   offline provider. OpenAI and local models are not supported yet.

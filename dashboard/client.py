@@ -1,4 +1,4 @@
-"""A small typed client for the SentinelAI REST API.
+"""A small typed client for the SevMan REST API.
 
 The API authenticates and authorises every call. This client adds no permissions and makes no
 decisions: it carries the signed-in user's token and turns error responses into readable messages.
@@ -38,9 +38,9 @@ class PlanRef:
     plan_hash: str
 
 
-class SentinelClient:
+class SevManClient:
     def __init__(self, token: str | None = None, base_url: str | None = None) -> None:
-        url = base_url or os.environ.get("SENTINEL_API_URL") or DEFAULT_API_URL
+        url = base_url or os.environ.get("SEVMAN_API_URL") or DEFAULT_API_URL
         self._base = url.rstrip("/")
         self._token = token
 
@@ -52,7 +52,7 @@ class SentinelClient:
             ) as http:
                 response = http.request(method, f"/api/v1{path}", **kwargs)
         except httpx.HTTPError as exc:
-            raise ApiError("The SentinelAI API cannot be reached. Is it running?") from exc
+            raise ApiError("The SevMan API cannot be reached. Is it running?") from exc
         if response.is_success:
             return response.json()
         try:

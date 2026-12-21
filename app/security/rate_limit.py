@@ -71,7 +71,7 @@ class RedisRateLimiter:
         self, key: str, limit: int, window_seconds: int, *, fail_closed: bool = False
     ) -> RateDecision:
         now = self._clock()
-        bucket = f"sentinel:rl:{key}:{int(now // window_seconds)}"
+        bucket = f"sevman:rl:{key}:{int(now // window_seconds)}"
         try:
             async with self._redis.pipeline(transaction=True) as pipe:
                 pipe.incr(bucket)

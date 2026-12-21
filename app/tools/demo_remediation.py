@@ -1,7 +1,7 @@
 """Remediation backend for the demo services' control plane (``/admin/*`` on each demo service).
 
 Used with ``telemetry_provider=live``. It is still the SIMULATED environment: the only targets are
-the demo services listed in ``SENTINEL_DEMO_SERVICE_URLS``, and the only operations are the seven
+the demo services listed in ``SEVMAN_DEMO_SERVICE_URLS``, and the only operations are the seven
 allowlisted ones. The :class:`~app.tools.remediation_tools.RemediationRegistry` validates and
 authorizes every call before it reaches this class.
 

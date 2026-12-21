@@ -1,4 +1,4 @@
-# OpenTelemetry Collector: receives OTLP from SentinelAI and the demo services, forwards to Tempo.
+# OpenTelemetry Collector: receives OTLP from SevMan and the demo services, forwards to Tempo.
 receivers:
   otlp:
     protocols:

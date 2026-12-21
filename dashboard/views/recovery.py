@@ -12,7 +12,7 @@ from dashboard.client import ApiError, Decision, PlanRef
 from dashboard.display import action_stage, duration, humanise, parameters, plain, when
 
 _DONE: dict[Decision, str] = {
-    "approve": "Plan approved. SentinelAI checks the approval again, then runs these actions.",
+    "approve": "Plan approved. SevMan checks the approval again, then runs these actions.",
     "reject": "Plan rejected. No remediation will run and the incident will be closed.",
     "request-changes": "Changes requested. A new plan version will need its own approval.",
 }

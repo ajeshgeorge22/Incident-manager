@@ -1,7 +1,7 @@
 [project]
-name = "sentinel-ai"
+name = "sevman"
 version = "0.1.0"
-description = "SentinelAI - multi-agent AI incident management and autonomous recovery platform"
+description = "SevMan - multi-agent AI incident management and autonomous recovery platform"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [

@@ -43,7 +43,7 @@ def configure_logging(level: str = "INFO", json_output: bool = True) -> None:
     """Configure structlog and route stdlib logging through it."""
     logging.basicConfig(format="%(message)s", stream=sys.stdout, level=level, force=True)
     # Per-request client logs would flood the output (telemetry queries run every few seconds)
-    # and include full query URLs; SentinelAI logs its own query outcomes instead.
+    # and include full query URLs; SevMan logs its own query outcomes instead.
     for noisy in ("httpx", "httpcore"):
         logging.getLogger(noisy).setLevel(logging.WARNING)
     renderer: Any = (

@@ -1,4 +1,4 @@
-# Prometheus for the SentinelAI live demo (docker compose --profile observability).
+# Prometheus for the SevMan live demo (docker compose --profile observability).
 global:
   scrape_interval: 15s
   evaluation_interval: 15s
@@ -19,7 +19,7 @@ scrape_configs:
         labels: {service: orders-api, env: production, team: commerce}
 
   # Database server statistics. Only the demo database is attributed to a service ("orders-db"),
-  # so SentinelAI's own database activity on the shared server never counts as orders-db.
+  # so SevMan's own database activity on the shared server never counts as orders-db.
   - job_name: postgres
     static_configs:
       - targets: ["postgres-exporter:9187"]
@@ -30,10 +30,10 @@ scrape_configs:
         target_label: service
         replacement: orders-db
 
-  # SentinelAI itself: agents, LLM usage, remediation, approvals, API.
-  - job_name: sentinelai
+  # SevMan itself: agents, LLM usage, remediation, approvals, API.
+  - job_name: sevman
     static_configs:
       - targets: ["api:9100"]
-        labels: {service: sentinelai-api}
+        labels: {service: sevman-api}
       - targets: ["worker:9100"]
-        labels: {service: sentinelai-worker}
+        labels: {service: sevman-worker}

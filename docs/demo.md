@@ -8,7 +8,7 @@ Three demos, from the quickest to the most realistic. All remediation is simulat
 | [B. Trying to break the approval](#b-trying-to-break-the-approval-3-minutes) | 3 minutes | the same stack |
 | [C. Live incident](#c-live-incident-10-minutes) | 10 minutes | the live stack, about 1.3 GB of memory |
 
-Set `SENTINEL_DEV_SEED_PASSWORD` in `.env` before the first start: it is the password of all demo
+Set `SEVMAN_DEV_SEED_PASSWORD` in `.env` before the first start: it is the password of all demo
 users. For the live stack it is in `deploy/live.env`.
 
 ## A. Dashboard, recorded incident (5 minutes)
@@ -53,8 +53,8 @@ docker compose --env-file deploy/live.env up -d --build
 ```
 
 1. Wait about 5 minutes, so there is a normal level to compare with. Meanwhile open the *orders-api*
-   dashboard in Grafana (<http://localhost:3000>, `admin` / `sentinel-grafana-dev`).
-2. In SentinelAI, start **DB connection exhaustion**, the only scenario offered in live mode. It
+   dashboard in Grafana (<http://localhost:3000>, `admin` / `sevman-grafana-dev`).
+2. In SevMan, start **DB connection exhaustion**, the only scenario offered in live mode. It
    deploys a release with a database pool of 5 instead of 50.
 3. In Grafana, errors and latency rise within seconds. The alert fires after about 2 minutes, and
    the incident appears on the overview by itself.
@@ -67,7 +67,7 @@ docker compose --env-file deploy/live.env up -d --build
 
 | Symptom | Reason |
 |---|---|
-| Sign-in fails for all users | `SENTINEL_DEV_SEED_PASSWORD` was not set when the stack started. Set it and run `docker compose up -d` again |
+| Sign-in fails for all users | `SEVMAN_DEV_SEED_PASSWORD` was not set when the stack started. Set it and run `docker compose up -d` again |
 | No new incident appears | An open incident of the same kind exists; new alerts are added to it. Decide on it or close it |
 | Live: the plan is not proposed, the incident is escalated | The stack had not run long enough to know the normal level. Close the incident, wait 5 minutes and start again |
 | A port is in use | Set `API_PORT`, `DASHBOARD_PORT`, `POSTGRES_PORT` or `REDIS_PORT` in `.env` |

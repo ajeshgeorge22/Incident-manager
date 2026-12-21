@@ -10,15 +10,15 @@ from typing import NoReturn
 import pytest
 
 # Tests must never pick up a developer's real .env secrets or providers.
-os.environ.setdefault("SENTINEL_ENV", "test")
-os.environ.setdefault("SENTINEL_LLM_PROVIDER", "fake")
+os.environ.setdefault("SEVMAN_ENV", "test")
+os.environ.setdefault("SEVMAN_LLM_PROVIDER", "fake")
 
 T0 = datetime(2026, 12, 1, 14, 0, tzinfo=UTC)
 
 
 def service_missing(reason: str) -> NoReturn:
     """Skip a test whose database or Redis is not running; in CI that is a failure instead."""
-    if os.environ.get("SENTINEL_TEST_REQUIRE_SERVICES"):
+    if os.environ.get("SEVMAN_TEST_REQUIRE_SERVICES"):
         pytest.fail(reason)
     pytest.skip(reason)
 

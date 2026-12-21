@@ -17,7 +17,7 @@ from tests.conftest import service_missing
 
 ROOT = Path(__file__).resolve().parents[2]
 ADMIN_URL = os.environ.get(
-    "SENTINEL_TEST_DATABASE_URL", "postgresql+psycopg://sentinel:sentinel@127.0.0.1:5432/sentinel"
+    "SEVMAN_TEST_DATABASE_URL", "postgresql+psycopg://sevman:sevman@127.0.0.1:5432/sevman"
 )
 
 
@@ -42,7 +42,7 @@ def database_url() -> Iterator[str]:
             f"PostgreSQL not reachable ({type(exc).__name__}); run: docker compose up -d postgres"
         )
 
-    name = f"sentinel_test_{uuid.uuid4().hex[:12]}"
+    name = f"sevman_test_{uuid.uuid4().hex[:12]}"
     with admin.connect() as conn:
         conn.execute(text(f'CREATE DATABASE "{name}"'))
     url = make_url(ADMIN_URL).set(database=name).render_as_string(hide_password=False)

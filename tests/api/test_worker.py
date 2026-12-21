@@ -27,7 +27,7 @@ from tests.conftest import T0, service_missing
 
 pytestmark = pytest.mark.integration
 
-REDIS_URL = os.environ.get("SENTINEL_TEST_REDIS_URL", "redis://127.0.0.1:6379/15")
+REDIS_URL = os.environ.get("SEVMAN_TEST_REDIS_URL", "redis://127.0.0.1:6379/15")
 
 
 @pytest.fixture
@@ -74,7 +74,7 @@ def _worker(host: WorkflowHost, queue: str) -> Worker:
 
 
 async def test_jobs_flow_through_redis_and_an_arq_worker(db_url: str, redis_url: str) -> None:
-    queue = f"sentinel:test:{uuid.uuid4().hex[:8]}"
+    queue = f"sevman:test:{uuid.uuid4().hex[:8]}"
     settings = api_settings(db_url, workflow_dispatch="arq", worker_queue_name=queue)
     clock = SimClock(T0)
     host = await WorkflowHost.open(settings, clock=clock, sleep=clock.sleep, llm=FakeLLM())

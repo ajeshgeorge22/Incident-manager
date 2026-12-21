@@ -1,4 +1,4 @@
-"""A fake SentinelAI API for the dashboard. Every body it serves is validated against the real
+"""A fake SevMan API for the dashboard. Every body it serves is validated against the real
 API's response models, so these tests fail if the dashboard and the API drift apart."""
 
 from __future__ import annotations

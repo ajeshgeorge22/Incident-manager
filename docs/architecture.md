@@ -1,6 +1,6 @@
-# SentinelAI Architecture
+# SevMan Architecture
 
-SentinelAI automates the incident-response lifecycle: **detect → investigate → diagnose → plan →
+SevMan automates the incident-response lifecycle: **detect → investigate → diagnose → plan →
 human approval → execute → verify → postmortem**. Six specialised agents are coordinated by a
 LangGraph `StateGraph`. The approval step is a hard security boundary, enforced in three
 independent layers.
@@ -28,7 +28,7 @@ flowchart LR
         prom -- alert rules --> am
     end
 
-    subgraph sentinel["SentinelAI"]
+    subgraph sevman["SevMan"]
         ui["Streamlit dashboard"]
         api["FastAPI<br/>auth · RBAC · rate limit · dedup"]
         worker["arq worker<br/>(runs / resumes LangGraph)"]
@@ -109,8 +109,8 @@ stateDiagram-v2
 ```
 
 * **Bounded loops.** Investigation retries, replans and invalid resumes have configured caps
-  (`SENTINEL_MAX_INVESTIGATION_RETRIES`, `SENTINEL_MAX_REPLANS`,
-  `SENTINEL_MAX_INVALID_APPROVAL_RESUMES`). LangGraph's `recursion_limit` is a second backstop.
+  (`SEVMAN_MAX_INVESTIGATION_RETRIES`, `SEVMAN_MAX_REPLANS`,
+  `SEVMAN_MAX_INVALID_APPROVAL_RESUMES`). LangGraph's `recursion_limit` is a second backstop.
 * **Thin nodes.** `app/graph/nodes.py` only maps state to agent inputs and persists results. The
   logic lives in `app/agents/`, `app/policy/` and `app/services/`, which are unit-tested without
   LangGraph. Routers in `app/graph/routing.py` are pure functions of state.
@@ -381,7 +381,7 @@ Every non-terminal state, except `ROLLING_BACK` (which can only escalate), can a
 | Demo service and incident | `orders-api` is real code with a real PostgreSQL pool under real load; the *fault* is injected (a release that shrinks the pool), and its deployment history is synthetic |
 | Other six scenarios | Recorded telemetry in the scenario files, played by the in-memory simulator. They have no live demo service, so live mode does not offer them |
 | Alerting | Real: a Prometheus rule fires through Alertmanager into the ingest webhook with an API key |
-| LLM | `fake` provider by default (returns the rule-based drafts); Claude through `SENTINEL_LLM_PROVIDER=anthropic`. The Claude path is tested against a stubbed SDK client, not the live API |
+| LLM | `fake` provider by default (returns the rule-based drafts); Claude through `SEVMAN_LLM_PROVIDER=anthropic`. The Claude path is tested against a stubbed SDK client, not the live API |
 | Embeddings | Lexical hashing embedder (offline), not a semantic model |
 | Auth | Local users (Argon2id passwords, JWT) and hashed API keys; no external IdP or SSO. Demo users are seeded only in development |
 | Worker's simulated world | Simulated mode only: scenario state lives in the worker's memory. In live mode the service state lives in the `orders-api` container |
@@ -465,8 +465,8 @@ flowchart LR
     OA -- JSON logs --> L[Loki]
     OA -- OTLP --> C[OTel Collector] --> T[Tempo]
     P -- alert rule --> AM[Alertmanager]
-    AM -- webhook + API key --> API[SentinelAI API]
-    API --> Q[(Redis)] --> W[SentinelAI worker]
+    AM -- webhook + API key --> API[SevMan API]
+    API --> Q[(Redis)] --> W[SevMan worker]
     W -- PromQL / LogQL / TraceQL --> P & L & T
     W -- admin API, approved actions only --> OA
     W & API -- OTLP spans --> C
@@ -489,7 +489,7 @@ evidence with a stable ID (`metric:prom:…`, `log:loki:…`, `trace:tempo:…`,
 failing backend yields no evidence plus a logged, counted error, and the diagnosis reports the
 gap as missing information instead of guessing.
 
-**Observability of SentinelAI itself.** The API and the worker expose Prometheus metrics: node
+**Observability of SevMan itself.** The API and the worker expose Prometheus metrics: node
 duration and failures, LLM calls, tokens and cost, tool executions, approval decisions,
 verification outcomes, investigation retries, workflow outcomes, telemetry query errors and HTTP
 requests. Spans cover the workflow run (chain), each node (agent or span), each LLM call

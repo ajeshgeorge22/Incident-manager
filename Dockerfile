@@ -24,22 +24,22 @@ RUN uv sync --frozen --only-group dashboard
 
 FROM python:3.12-slim AS dashboard
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
-RUN groupadd --system sentinel && useradd --system --gid sentinel --home /app sentinel
+RUN groupadd --system sevman && useradd --system --gid sevman --home /app sevman
 WORKDIR /app
 COPY --from=dashboard-builder /app/.venv ./.venv
 COPY dashboard ./dashboard
 COPY dashboard/.streamlit ./.streamlit
-USER sentinel
+USER sevman
 EXPOSE 8501
 CMD ["streamlit", "run", "dashboard/app.py", "--server.address=0.0.0.0", "--server.port=8501", "--server.headless=true", "--server.fileWatcherType=none"]
 
 # Last stage, so it is the default target (migrate, api, worker, demo services).
 FROM python:3.12-slim AS runtime
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
-RUN groupadd --system sentinel && useradd --system --gid sentinel --home /app sentinel \
-    && mkdir -p /secrets && chown sentinel:sentinel /secrets
+RUN groupadd --system sevman && useradd --system --gid sevman --home /app sevman \
+    && mkdir -p /secrets && chown sevman:sevman /secrets
 WORKDIR /app
-COPY --from=builder --chown=sentinel:sentinel /app /app
-USER sentinel
+COPY --from=builder --chown=sevman:sevman /app /app
+USER sevman
 EXPOSE 8000
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

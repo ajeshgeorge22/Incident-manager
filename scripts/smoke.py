@@ -5,7 +5,7 @@
 
 For each scenario: start it, check that nothing runs before approval and that a responder cannot
 approve, approve as alice, and wait for a verified recovery and a postmortem. Uses the demo users,
-so the stack needs SENTINEL_DEV_SEED_PASSWORD. Exit code 1 if anything is not as expected.
+so the stack needs SEVMAN_DEV_SEED_PASSWORD. Exit code 1 if anything is not as expected.
 """
 
 from __future__ import annotations
@@ -93,7 +93,7 @@ def main() -> int:
     parser.add_argument("--api", default="http://127.0.0.1:8000")
     parser.add_argument("--scenario", action="append", choices=available_scenarios())
     args = parser.parse_args()
-    password = os.environ.get("SENTINEL_DEV_SEED_PASSWORD", "sentinel-local-demo")
+    password = os.environ.get("SEVMAN_DEV_SEED_PASSWORD", "sevman-local-demo")
 
     failures = 0
     try:

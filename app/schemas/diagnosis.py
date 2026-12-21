@@ -19,7 +19,7 @@ from app.schemas.base import (
     Confidence,
     EvidenceId,
     LongText,
-    SentinelModel,
+    SevManModel,
     ShortText,
     evidence_kind,
 )
@@ -29,14 +29,14 @@ CONFIRMED_MIN_EVIDENCE_KINDS = 2
 UNVERIFIED_MAX_CONFIDENCE = 0.5
 
 
-class Fact(SentinelModel):
+class Fact(SevManModel):
     """A statement read directly from evidence, not inferred."""
 
     statement: ShortText
     evidence_ids: list[EvidenceId] = Field(min_length=1, max_length=20)
 
 
-class Hypothesis(SentinelModel):
+class Hypothesis(SevManModel):
     hypothesis_id: str = Field(pattern=r"^H[0-9]{1,3}$")
     statement: LongText
     category: IncidentCategory
@@ -68,7 +68,7 @@ class Hypothesis(SentinelModel):
         return self
 
 
-class Diagnosis(SentinelModel):
+class Diagnosis(SevManModel):
     incident_id: UUID
     primary_hypothesis: Hypothesis
     alternative_hypotheses: list[Hypothesis] = Field(default_factory=list, max_length=10)

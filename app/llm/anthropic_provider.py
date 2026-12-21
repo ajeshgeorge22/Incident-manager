@@ -68,7 +68,7 @@ class AnthropicLLM:
                 output_config={"effort": self._effort},
                 betas=[FALLBACK_BETA],
                 fallbacks="default",
-                metadata={"user_id": f"sentinelai:{request.agent}"},
+                metadata={"user_id": f"sevman:{request.agent}"},
             )
         except anthropic.APIError as exc:
             raise LLMError(f"{type(exc).__name__}: {exc}") from exc

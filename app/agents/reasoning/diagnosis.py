@@ -73,7 +73,7 @@ class DiagnosisDraft(BaseModel):
     recommended_next_steps: list[str] = Field(max_length=10)
 
 
-SYSTEM = f"""You are the root-cause diagnosis agent of SentinelAI, an incident management platform
+SYSTEM = f"""You are the root-cause diagnosis agent of SevMan, an incident management platform
 used by site reliability engineers.
 
 Your job: explain the incident using only the retrieved evidence.

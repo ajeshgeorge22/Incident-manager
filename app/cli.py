@@ -29,7 +29,7 @@ from app.schemas.base import utcnow
 from app.services.identity import IdentityError, IdentityService
 
 CLI_ACTOR = "system:cli"
-#: Demo users for local development (password: SENTINEL_DEV_SEED_PASSWORD).
+#: Demo users for local development (password: SEVMAN_DEV_SEED_PASSWORD).
 DEV_USERS = {
     "admin": ["admin"],
     "alice": ["approver"],
@@ -141,10 +141,10 @@ async def _ensure_key_file(identity: IdentityService, args: argparse.Namespace) 
 async def _seed_dev_users(identity: IdentityService, sessions: object) -> int:
     settings = get_settings()
     if settings.env != "development":
-        print("seed-dev-users only runs with SENTINEL_ENV=development", file=sys.stderr)
+        print("seed-dev-users only runs with SEVMAN_ENV=development", file=sys.stderr)
         return 2
     if settings.dev_seed_password is None:
-        print("SENTINEL_DEV_SEED_PASSWORD is not set; no demo users created")
+        print("SEVMAN_DEV_SEED_PASSWORD is not set; no demo users created")
         return 0
     password = settings.dev_seed_password.get_secret_value()
     for name, roles in DEV_USERS.items():

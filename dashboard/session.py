@@ -7,7 +7,7 @@ from uuid import UUID
 
 import streamlit as st
 
-from dashboard.client import ApiError, SentinelClient
+from dashboard.client import ApiError, SevManClient
 from dashboard.display import APPROVER_ROLES, RESPONDER_ROLES
 
 
@@ -36,8 +36,8 @@ def user() -> User:
     return current
 
 
-def client() -> SentinelClient:
-    return SentinelClient(user().token)
+def client() -> SevManClient:
+    return SevManClient(user().token)
 
 
 def sign_out(message: str | None = None) -> None:
@@ -51,7 +51,7 @@ def sign_in_form() -> None:
     show_flash()
     _, middle, _ = st.columns([1, 1.2, 1])
     with middle:
-        st.title("🛡️ SentinelAI")
+        st.title("🛡️ SevMan")
         with st.form("sign-in"):
             username = st.text_input("Username", max_chars=100)
             password = st.text_input("Password", type="password", max_chars=200)
@@ -59,7 +59,7 @@ def sign_in_form() -> None:
         if not submitted:
             return
         try:
-            token = SentinelClient().login(username, password)
+            token = SevManClient().login(username, password)
         except ApiError as exc:
             st.error(exc.message if exc.status != 422 else "Enter a username and password.")
             return

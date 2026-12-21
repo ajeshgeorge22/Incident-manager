@@ -144,7 +144,7 @@ async def test_current_metric_reads_instant_value_and_treats_nan_as_no_data() ->
 async def test_backend_errors_yield_no_evidence_and_are_counted() -> None:
     before = (
         REGISTRY.get_sample_value(
-            "sentinel_telemetry_queries_total", {"source": "prometheus", "outcome": "error"}
+            "sevman_telemetry_queries_total", {"source": "prometheus", "outcome": "error"}
         )
         or 0.0
     )
@@ -154,7 +154,7 @@ async def test_backend_errors_yield_no_evidence_and_are_counted() -> None:
 
     assert await provider(handler).metrics(["orders-api"], T0, END) == []
     after = REGISTRY.get_sample_value(
-        "sentinel_telemetry_queries_total", {"source": "prometheus", "outcome": "error"}
+        "sevman_telemetry_queries_total", {"source": "prometheus", "outcome": "error"}
     )
     assert after is not None and after > before
 

@@ -215,7 +215,7 @@ def test_short_tokens_are_refused() -> None:
         create_app(OrdersSettings(admin_token=SecretStr("short")), pool_factory=fake_factory)
 
 
-async def test_metrics_endpoint_exposes_the_series_sentinel_reads() -> None:
+async def test_metrics_endpoint_exposes_the_series_sevman_reads() -> None:
     c, service = client()
     await service.start()
     try:

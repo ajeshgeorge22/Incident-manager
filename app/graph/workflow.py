@@ -64,4 +64,4 @@ def build_graph(nodes: WorkflowNodes, limits: Limits) -> StateGraph[IncidentStat
 def compile_workflow(
     nodes: WorkflowNodes, limits: Limits, checkpointer: BaseCheckpointSaver[str] | None
 ) -> CompiledStateGraph[IncidentState]:
-    return build_graph(nodes, limits).compile(checkpointer=checkpointer, name="sentinelai-incident")
+    return build_graph(nodes, limits).compile(checkpointer=checkpointer, name="sevman-incident")

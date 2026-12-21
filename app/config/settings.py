@@ -1,6 +1,6 @@
 """Environment-based configuration.
 
-All settings are read from environment variables prefixed with ``SENTINEL_`` (or from a local
+All settings are read from environment variables prefixed with ``SEVMAN_`` (or from a local
 ``.env`` file in development). Secrets are typed as ``SecretStr`` so they never appear in logs or
 reprs. Validation is fail-closed: an unsafe combination of settings stops the process at startup
 instead of silently degrading.
@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     """Application settings."""
 
     model_config = SettingsConfigDict(
-        env_prefix="SENTINEL_",
+        env_prefix="SEVMAN_",
         env_file=".env",
         env_file_encoding="utf-8",
         extra="ignore",
@@ -33,7 +33,7 @@ class Settings(BaseSettings):
     log_json: bool = True
 
     # --- Storage -----------------------------------------------------------------------------
-    database_url: str = "postgresql+psycopg://sentinel:sentinel@127.0.0.1:5432/sentinel"
+    database_url: str = "postgresql+psycopg://sevman:sevman@127.0.0.1:5432/sevman"
     database_pool_size: int = Field(default=10, ge=1, le=100)
     redis_url: str = "redis://127.0.0.1:6379/0"
 
@@ -53,7 +53,7 @@ class Settings(BaseSettings):
     # --- Security ----------------------------------------------------------------------------
     jwt_secret: SecretStr = SecretStr(_DEV_JWT_SECRET)
     jwt_ttl_minutes: int = Field(default=60, ge=5, le=24 * 60)
-    jwt_issuer: str = "sentinelai"
+    jwt_issuer: str = "sevman"
     approval_ttl_minutes: int = Field(default=30, ge=1, le=24 * 60)
     # Development only: when set (and env=development), `python -m app.cli seed-dev-users`
     # creates demo users (admin, alice/approver, bob/responder, victor/viewer) with this password.
@@ -72,7 +72,7 @@ class Settings(BaseSettings):
     # "arq": the API enqueues jobs on Redis and a separate worker runs the LangGraph workflow.
     # "inline": the API process runs workflows itself (single-process local development).
     workflow_dispatch: Literal["arq", "inline"] = "arq"
-    worker_queue_name: str = Field(default="sentinel:workflows", pattern=r"^[a-z0-9:_-]{1,64}$")
+    worker_queue_name: str = Field(default="sevman:workflows", pattern=r"^[a-z0-9:_-]{1,64}$")
     worker_max_jobs: int = Field(default=4, ge=1, le=100)
     worker_job_timeout_seconds: int = Field(default=900, ge=30, le=3600)
     reconcile_interval_minutes: int = Field(default=1, ge=1, le=60)
@@ -107,7 +107,7 @@ class Settings(BaseSettings):
     demo_admin_token: SecretStr | None = None
 
     # --- Self-observability ------------------------------------------------------------------
-    # Port for SentinelAI's own Prometheus metrics (container network only). None = disabled.
+    # Port for SevMan's own Prometheus metrics (container network only). None = disabled.
     metrics_port: int | None = Field(default=None, ge=1024, le=65535)
     otel_exporter_otlp_endpoint: str | None = None
     # Export prompt/completion text on LLM spans (redacted text, but may contain log excerpts).
@@ -139,36 +139,36 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def _validate_safety(self) -> Settings:
         if len(self.jwt_secret.get_secret_value()) < 32:
-            raise ValueError("SENTINEL_JWT_SECRET must be at least 32 characters")
+            raise ValueError("SEVMAN_JWT_SECRET must be at least 32 characters")
         if self.llm_provider == "anthropic" and self.anthropic_api_key is None:
-            raise ValueError("SENTINEL_ANTHROPIC_API_KEY is required when llm_provider=anthropic")
+            raise ValueError("SEVMAN_ANTHROPIC_API_KEY is required when llm_provider=anthropic")
         if self.llm_provider == "openai" and self.openai_api_key is None:
-            raise ValueError("SENTINEL_OPENAI_API_KEY is required when llm_provider=openai")
+            raise ValueError("SEVMAN_OPENAI_API_KEY is required when llm_provider=openai")
         # Langfuse export is switched on by the host; it then needs the key and project together.
         if self.langfuse_host is not None and (
             self.langfuse_secret_key is None or self.langfuse_project_id is None
         ):
             raise ValueError(
-                "SENTINEL_LANGFUSE_HOST requires SENTINEL_LANGFUSE_SECRET_KEY and "
-                "SENTINEL_LANGFUSE_PROJECT_ID"
+                "SEVMAN_LANGFUSE_HOST requires SEVMAN_LANGFUSE_SECRET_KEY and "
+                "SEVMAN_LANGFUSE_PROJECT_ID"
             )
         if self.demo_admin_token is not None and len(self.demo_admin_token) < 24:
-            raise ValueError("SENTINEL_DEMO_ADMIN_TOKEN must be at least 24 characters")
+            raise ValueError("SEVMAN_DEMO_ADMIN_TOKEN must be at least 24 characters")
         if (
             self.telemetry_provider == "live"
             and self.demo_service_urls
             and not self.demo_admin_token
         ):
-            raise ValueError("SENTINEL_DEMO_ADMIN_TOKEN is required to remediate demo services")
+            raise ValueError("SEVMAN_DEMO_ADMIN_TOKEN is required to remediate demo services")
         if self.env == "production":
             secret = self.jwt_secret.get_secret_value()
             if secret == _DEV_JWT_SECRET or len(secret) < 32:
                 raise ValueError(
-                    "SENTINEL_JWT_SECRET must be set to a random value of at least 32 characters "
+                    "SEVMAN_JWT_SECRET must be set to a random value of at least 32 characters "
                     "in production"
                 )
             if self.dev_seed_password is not None:
-                raise ValueError("SENTINEL_DEV_SEED_PASSWORD must not be set in production")
+                raise ValueError("SEVMAN_DEV_SEED_PASSWORD must not be set in production")
             if self.rate_limit_backend != "redis":
                 raise ValueError("production requires the redis rate-limit backend")
         return self

@@ -1,4 +1,4 @@
-"""SentinelAI dashboard entry point: ``streamlit run dashboard/app.py``.
+"""SevMan dashboard entry point: ``streamlit run dashboard/app.py``.
 
 The user's API token lives only in Streamlit's server-side session: it is never put in a URL, a
 cookie or the page, so reloading the browser signs the user out.
@@ -24,7 +24,7 @@ PAGES = {"Overview": overview.render, "Incidents": incidents.render}
 
 def _sidebar() -> None:
     with st.sidebar:
-        st.title("🛡️ SentinelAI")
+        st.title("🛡️ SevMan")
         st.radio("Page", list(PAGES), key="page", on_change=session.close_incident)
         st.caption("Remediation is simulated: it only changes the local demo service.")
         st.divider()
@@ -34,7 +34,7 @@ def _sidebar() -> None:
 
 
 def main() -> None:
-    st.set_page_config(page_title="SentinelAI", page_icon="🛡️", layout="wide")
+    st.set_page_config(page_title="SevMan", page_icon="🛡️", layout="wide")
     if not session.signed_in():
         session.sign_in_form()
         return

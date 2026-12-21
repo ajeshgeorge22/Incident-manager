@@ -33,7 +33,7 @@ def _cell(text: object) -> str:
 def render(evaluation: Evaluation, *, provider: str, seconds: float) -> str:
     e = evaluation
     lines = [
-        "# SentinelAI evaluation report",
+        "# SevMan evaluation report",
         "",
         f"**Result: {'PASSED' if e.passed else 'FAILED'}** · {len(e.cases)} workflow runs and "
         f"{len(e.alerts)} labelled alerts in {seconds:.0f} s · LLM provider: `{provider}`",

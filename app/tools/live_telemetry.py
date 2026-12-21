@@ -64,7 +64,7 @@ _HEX = re.compile(r"^[0-9a-f]+$")
 
 @dataclass(frozen=True)
 class MetricSpec:
-    """A named metric SentinelAI reads. ``query`` is a template with ``$service``."""
+    """A named metric SevMan reads. ``query`` is a template with ``$service``."""
 
     name: str
     unit: str
@@ -75,7 +75,7 @@ class MetricSpec:
         return Template(self.query).substitute(service=service)
 
 
-# What SentinelAI asks Prometheus for, per service. Names match the scenario fixtures, so the
+# What SevMan asks Prometheus for, per service. Names match the scenario fixtures, so the
 # agents' rules work identically on live and simulated evidence. Series with no data are skipped.
 DEFAULT_METRICS: tuple[MetricSpec, ...] = (
     MetricSpec(
