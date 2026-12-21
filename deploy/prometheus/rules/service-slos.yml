@@ -1,0 +1,28 @@
+# Alert rules. Alertmanager delivers firing alerts to SentinelAI's /api/v1/incidents/events.
+groups:
+  - name: service-slos
+    rules:
+      - alert: HighHTTP5xxErrorRate
+        expr: |
+          (
+            sum by (service, env, team) (rate(http_requests_total{code=~"5.."}[1m]))
+            /
+            sum by (service, env, team) (rate(http_requests_total[1m]))
+          ) > 0.05
+        for: 1m
+        labels:
+          severity: page
+        annotations:
+          summary: "{{ $labels.service }} 5xx ratio above 5% for 1 minute"
+          description: "HTTP 5xx ratio is {{ $value | humanizePercentage }} (threshold 5%)."
+          runbook_url: "https://runbooks.local/{{ $labels.service }}/http-5xx"
+
+  - name: sentinelai-self
+    rules:
+      # The platform watching the platform: failures of SentinelAI's own workflow.
+      - alert: SentinelWorkflowNodeFailures
+        expr: sum(increase(sentinel_workflow_node_failures_total[10m])) > 0
+        labels:
+          severity: ticket
+        annotations:
+          summary: "SentinelAI workflow nodes failed in the last 10 minutes"

@@ -1,0 +1,39 @@
+# Prometheus for the SentinelAI live demo (docker compose --profile observability).
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - /etc/prometheus/rules/*.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+scrape_configs:
+  # Demo microservice (SIMULATED service, real metrics). service/env/team become alert labels.
+  - job_name: orders-api
+    static_configs:
+      - targets: ["orders-api:8080"]
+        labels: {service: orders-api, env: production, team: commerce}
+
+  # Database server statistics. Only the demo database is attributed to a service ("orders-db"),
+  # so SentinelAI's own database activity on the shared server never counts as orders-db.
+  - job_name: postgres
+    static_configs:
+      - targets: ["postgres-exporter:9187"]
+        labels: {env: production}
+    metric_relabel_configs:
+      - source_labels: [datname]
+        regex: orders
+        target_label: service
+        replacement: orders-db
+
+  # SentinelAI itself: agents, LLM usage, remediation, approvals, API.
+  - job_name: sentinelai
+    static_configs:
+      - targets: ["api:9100"]
+        labels: {service: sentinelai-api}
+      - targets: ["worker:9100"]
+        labels: {service: sentinelai-worker}

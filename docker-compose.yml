@@ -1,0 +1,418 @@
+# SentinelAI local environment.
+#
+#   docker compose up -d                                      # core: offline fixture demo
+#   docker compose --env-file deploy/live.env up -d           # + live monitoring stack
+#   docker compose --env-file deploy/live.env --env-file deploy/langfuse.env up -d   # + Langfuse
+#
+# Profiles:
+#   (core)          postgres, redis, migrate, api, worker
+#   observability   orders-api demo service + load, prometheus, alertmanager, grafana, loki,
+#                   tempo, otel-collector, postgres-exporter
+#   langfuse        self-hosted Langfuse v4 (web, worker, clickhouse, minio, its own pg/redis)
+#
+# Every credential below is a LOCAL DEVELOPMENT default. Override them in .env (never commit .env).
+
+name: sentinel-ai
+
+x-app-env: &app-env
+  SENTINEL_ENV: ${SENTINEL_ENV:-development}
+  SENTINEL_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-sentinel}:${POSTGRES_PASSWORD:-sentinel}@postgres:5432/${POSTGRES_DB:-sentinel}
+  SENTINEL_REDIS_URL: redis://redis:6379/0
+  SENTINEL_LLM_PROVIDER: ${SENTINEL_LLM_PROVIDER:-fake}
+  SENTINEL_LLM_MODEL: ${SENTINEL_LLM_MODEL:-claude-opus-5-5}
+  SENTINEL_ANTHROPIC_API_KEY: ${SENTINEL_ANTHROPIC_API_KEY:-}
+  SENTINEL_JWT_SECRET: ${SENTINEL_JWT_SECRET:-dev-only-insecure-jwt-secret-change-me-0000}
+  SENTINEL_DEV_SEED_PASSWORD: ${SENTINEL_DEV_SEED_PASSWORD:-}
+  SENTINEL_WORKFLOW_DISPATCH: arq
+  SENTINEL_RATE_LIMIT_BACKEND: redis
+  # Telemetry: "simulated" (fixtures) or "live" (Prometheus/Loki/Tempo + demo services).
+  SENTINEL_TELEMETRY_PROVIDER: ${SENTINEL_TELEMETRY_PROVIDER:-simulated}
+  SENTINEL_PROMETHEUS_URL: http://prometheus:9090
+  SENTINEL_LOKI_URL: http://loki:3100
+  SENTINEL_TEMPO_URL: http://tempo:3200
+  SENTINEL_DEMO_SERVICE_URLS: '{"orders-api": "http://orders-api:8080"}'
+  SENTINEL_DEMO_ADMIN_TOKEN: ${DEMO_ADMIN_TOKEN:-dev-only-demo-admin-token-0000}
+  SENTINEL_VERIFICATION_ATTEMPTS: ${SENTINEL_VERIFICATION_ATTEMPTS:-3}
+  SENTINEL_VERIFICATION_INTERVAL_SECONDS: ${SENTINEL_VERIFICATION_INTERVAL_SECONDS:-15}
+  # Self-observability. Metrics port is reachable on the compose network only.
+  SENTINEL_METRICS_PORT: "9100"
+  SENTINEL_OTEL_EXPORTER_OTLP_ENDPOINT: ${SENTINEL_OTEL_EXPORTER_OTLP_ENDPOINT:-}
+  SENTINEL_OTEL_CAPTURE_CONTENT: ${SENTINEL_OTEL_CAPTURE_CONTENT:-false}
+  SENTINEL_LANGFUSE_HOST: ${SENTINEL_LANGFUSE_HOST:-}
+  SENTINEL_LANGFUSE_PROJECT_ID: ${LANGFUSE_PROJECT_ID:-sentinelai}
+  SENTINEL_LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-sk-lf-sentinel-local-dev-0000}
+
+x-langfuse-env: &langfuse-env
+  DATABASE_URL: postgresql://langfuse:${LANGFUSE_DB_PASSWORD:-langfuse-local-dev}@langfuse-postgres:5432/langfuse
+  NEXTAUTH_URL: http://localhost:${LANGFUSE_PORT:-3001}
+  SALT: ${LANGFUSE_SALT:-sentinel-local-dev-salt}
+  ENCRYPTION_KEY: ${LANGFUSE_ENCRYPTION_KEY:-5e6e7e1d0c0ffee05e6e7e1d0c0ffee05e6e7e1d0c0ffee05e6e7e1d0c0ffee0}
+  TELEMETRY_ENABLED: "false"
+  CLICKHOUSE_MIGRATION_URL: clickhouse://langfuse-clickhouse:9000
+  CLICKHOUSE_URL: http://langfuse-clickhouse:8123
+  CLICKHOUSE_USER: clickhouse
+  CLICKHOUSE_PASSWORD: ${LANGFUSE_CLICKHOUSE_PASSWORD:-clickhouse-local-dev}
+  CLICKHOUSE_CLUSTER_ENABLED: "false"
+  LANGFUSE_S3_EVENT_UPLOAD_BUCKET: langfuse
+  LANGFUSE_S3_EVENT_UPLOAD_REGION: auto
+  LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: minio
+  LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: ${LANGFUSE_MINIO_PASSWORD:-minio-local-dev}
+  LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://langfuse-minio:9000
+  LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
+  LANGFUSE_S3_EVENT_UPLOAD_PREFIX: events/
+  LANGFUSE_S3_MEDIA_UPLOAD_BUCKET: langfuse
+  LANGFUSE_S3_MEDIA_UPLOAD_REGION: auto
+  LANGFUSE_S3_MEDIA_UPLOAD_ACCESS_KEY_ID: minio
+  LANGFUSE_S3_MEDIA_UPLOAD_SECRET_ACCESS_KEY: ${LANGFUSE_MINIO_PASSWORD:-minio-local-dev}
+  LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT: http://langfuse-minio:9000
+  LANGFUSE_S3_MEDIA_UPLOAD_FORCE_PATH_STYLE: "true"
+  LANGFUSE_S3_MEDIA_UPLOAD_PREFIX: media/
+  LANGFUSE_S3_BATCH_EXPORT_ENABLED: "false"
+  REDIS_HOST: langfuse-redis
+  REDIS_PORT: "6379"
+  REDIS_AUTH: ${LANGFUSE_REDIS_PASSWORD:-langfuse-redis-local-dev}
+
+services:
+  # ------------------------------------------------------------------------------ core
+  postgres:
+    image: pgvector/pgvector:pg17
+    # SentinelAI, its checkpointer and the demo database share this server.
+    command: ["postgres", "-c", "max_connections=200"]
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-sentinel}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sentinel}
+      POSTGRES_DB: ${POSTGRES_DB:-sentinel}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # One-shot: migrations, runbooks, demo users (development only), Alertmanager's ingest key.
+  migrate:
+    build: .
+    command:
+      - sh
+      - -c
+      - >-
+        alembic upgrade head
+        && python -m app.knowledge.seed
+        && python -m app.cli seed-dev-users
+        && python -m app.cli apikeys ensure-file alertmanager --role ingest
+        --path /secrets/alertmanager.key
+    environment: *app-env
+    volumes:
+      - sentinel-secrets:/secrets
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    build: .
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment: *app-env
+    ports:
+      - "${API_PORT:-8000}:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/api/v1/health').status == 200 else 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # Runs the LangGraph workflows (agents, approval resume, remediation) from the queue.
+  worker:
+    build: .
+    command: ["arq", "app.worker.WorkerSettings"]
+    environment: *app-env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "arq", "--check", "app.worker.WorkerSettings"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  # --------------------------------------------------------------------- observability
+  # Demo database and least-privilege roles on the shared server (idempotent one-shot).
+  demo-db-init:
+    profiles: [observability]
+    image: pgvector/pgvector:pg17
+    entrypoint: ["sh", "/init/demo-init.sh"]
+    environment:
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER:-sentinel}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-sentinel}
+      PGDATABASE: ${POSTGRES_DB:-sentinel}
+      ORDERS_DB_PASSWORD: ${ORDERS_DB_PASSWORD:-orders-local-dev}
+      EXPORTER_DB_PASSWORD: ${EXPORTER_DB_PASSWORD:-exporter-local-dev}
+    volumes:
+      - ./deploy/postgres/demo-init.sh:/init/demo-init.sh:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  # SIMULATED demo microservice with a real connection pool and real telemetry.
+  orders-api:
+    profiles: [observability]
+    build: .
+    command: ["python", "-m", "simulator.services.orders_api"]
+    environment:
+      ORDERS_DB_URL: postgresql://orders_app:${ORDERS_DB_PASSWORD:-orders-local-dev}@postgres:5432/orders
+      ORDERS_ADMIN_TOKEN: ${DEMO_ADMIN_TOKEN:-dev-only-demo-admin-token-0000}
+      ORDERS_LOKI_URL: http://loki:3100
+      ORDERS_OTEL_ENDPOINT: http://otel-collector:4318
+    depends_on:
+      demo-db-init:
+        condition: service_completed_successfully
+      loki:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8080/healthz').status == 200 else 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # SIMULATED customer traffic (open loop).
+  loadgen:
+    profiles: [observability]
+    build: .
+    command: ["python", "-m", "simulator.services.loadgen"]
+    environment:
+      LOADGEN_TARGET: http://orders-api:8080
+      LOADGEN_RPS: ${LOADGEN_RPS:-40}
+    depends_on:
+      orders-api:
+        condition: service_healthy
+
+  postgres-exporter:
+    profiles: [observability]
+    image: quay.io/prometheuscommunity/postgres-exporter:v0.17.1
+    environment:
+      DATA_SOURCE_URI: postgres:5432/postgres?sslmode=disable
+      DATA_SOURCE_USER: metrics_exporter
+      DATA_SOURCE_PASS: ${EXPORTER_DB_PASSWORD:-exporter-local-dev}
+    depends_on:
+      demo-db-init:
+        condition: service_completed_successfully
+
+  prometheus:
+    profiles: [observability]
+    image: prom/prometheus:v3.5.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+    ports:
+      - "${PROMETHEUS_PORT:-9090}:9090"
+    volumes:
+      - ./deploy/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./deploy/prometheus/rules:/etc/prometheus/rules:ro
+      - prometheus-data:/prometheus
+
+  alertmanager:
+    profiles: [observability]
+    image: prom/alertmanager:v0.28.1
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+    ports:
+      - "${ALERTMANAGER_PORT:-9093}:9093"
+    volumes:
+      - ./deploy/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - sentinel-secrets:/secrets:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  loki:
+    profiles: [observability]
+    image: grafana/loki:3.5.3
+    command: ["-config.file=/etc/loki/loki.yml"]
+    volumes:
+      - ./deploy/loki/loki.yml:/etc/loki/loki.yml:ro
+      - loki-data:/loki
+
+  tempo:
+    profiles: [observability]
+    image: grafana/tempo:2.8.2
+    command: ["-config.file=/etc/tempo/tempo.yml"]
+    volumes:
+      - ./deploy/tempo/tempo.yml:/etc/tempo/tempo.yml:ro
+      # Ephemeral trace storage (demo). Tempo runs as uid 10001, so the tmpfs must be writable.
+      - type: tmpfs
+        target: /var/tempo
+        tmpfs:
+          mode: 01777
+
+  otel-collector:
+    profiles: [observability]
+    image: otel/opentelemetry-collector:0.132.0
+    command: ["--config=/etc/otelcol/config.yml"]
+    volumes:
+      - ./deploy/otel-collector/config.yml:/etc/otelcol/config.yml:ro
+    depends_on:
+      - tempo
+
+  grafana:
+    profiles: [observability]
+    image: grafana/grafana:12.1.1
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-sentinel-grafana-dev}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    ports:
+      - "${GRAFANA_PORT:-3000}:3000"
+    volumes:
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - prometheus
+      - loki
+      - tempo
+
+  # -------------------------------------------------------------------------- langfuse
+  langfuse-postgres:
+    profiles: [langfuse]
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: langfuse
+      POSTGRES_PASSWORD: ${LANGFUSE_DB_PASSWORD:-langfuse-local-dev}
+      POSTGRES_DB: langfuse
+      TZ: UTC
+      PGTZ: UTC
+    volumes:
+      - langfuse-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U langfuse -d langfuse"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  langfuse-redis:
+    profiles: [langfuse]
+    image: redis:7.4-alpine
+    command:
+      - redis-server
+      - --requirepass
+      - ${LANGFUSE_REDIS_PASSWORD:-langfuse-redis-local-dev}
+      - --maxmemory-policy
+      - noeviction
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$${REDIS_PASSWORD}\" --no-auth-warning ping"]
+      interval: 3s
+      timeout: 10s
+      retries: 10
+    environment:
+      REDIS_PASSWORD: ${LANGFUSE_REDIS_PASSWORD:-langfuse-redis-local-dev}
+
+  langfuse-clickhouse:
+    profiles: [langfuse]
+    image: clickhouse/clickhouse-server:26.3.62.3
+    user: "101:101"
+    environment:
+      CLICKHOUSE_DB: default
+      CLICKHOUSE_USER: clickhouse
+      CLICKHOUSE_PASSWORD: ${LANGFUSE_CLICKHOUSE_PASSWORD:-clickhouse-local-dev}
+    volumes:
+      - langfuse-clickhouse-data:/var/lib/clickhouse
+      - langfuse-clickhouse-logs:/var/log/clickhouse-server
+    healthcheck:
+      test: wget --no-verbose --tries=1 --spider http://localhost:8123/ping || exit 1
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 5s
+
+  langfuse-minio:
+    profiles: [langfuse]
+    image: cgr.dev/chainguard/minio:latest
+    entrypoint: sh
+    command: -c 'mkdir -p /data/langfuse && minio server --address ":9000" --console-address ":9001" /data'
+    environment:
+      MINIO_ROOT_USER: minio
+      MINIO_ROOT_PASSWORD: ${LANGFUSE_MINIO_PASSWORD:-minio-local-dev}
+    volumes:
+      - langfuse-minio-data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 2s
+      timeout: 5s
+      retries: 10
+
+  langfuse-worker:
+    profiles: [langfuse]
+    image: docker.langfuse.com/langfuse/langfuse-worker:${LANGFUSE_IMAGE_TAG:-4}
+    environment: *langfuse-env
+    depends_on: &langfuse-deps
+      langfuse-postgres:
+        condition: service_healthy
+      langfuse-redis:
+        condition: service_healthy
+      langfuse-clickhouse:
+        condition: service_healthy
+      langfuse-minio:
+        condition: service_healthy
+
+  langfuse-web:
+    profiles: [langfuse]
+    image: docker.langfuse.com/langfuse/langfuse:${LANGFUSE_IMAGE_TAG:-4}
+    environment:
+      <<: *langfuse-env
+      NEXTAUTH_SECRET: ${LANGFUSE_NEXTAUTH_SECRET:-sentinel-local-dev-nextauth-secret}
+      AUTH_DISABLE_SIGNUP: "true"
+      # Headless initialization: org, project, API keys and an admin user (local dev values).
+      LANGFUSE_INIT_ORG_ID: sentinel
+      LANGFUSE_INIT_ORG_NAME: SentinelAI
+      LANGFUSE_INIT_PROJECT_ID: ${LANGFUSE_PROJECT_ID:-sentinelai}
+      LANGFUSE_INIT_PROJECT_NAME: SentinelAI
+      LANGFUSE_INIT_PROJECT_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-pk-lf-sentinel-local-dev-0000}
+      LANGFUSE_INIT_PROJECT_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-sk-lf-sentinel-local-dev-0000}
+      LANGFUSE_INIT_USER_EMAIL: ${LANGFUSE_ADMIN_EMAIL:-admin@sentinel.local}
+      LANGFUSE_INIT_USER_NAME: admin
+      LANGFUSE_INIT_USER_PASSWORD: ${LANGFUSE_ADMIN_PASSWORD:-sentinel-langfuse-dev}
+    ports:
+      - "${LANGFUSE_PORT:-3001}:3000"
+    depends_on: *langfuse-deps
+
+volumes:
+  postgres-data:
+  redis-data:
+  sentinel-secrets:
+  prometheus-data:
+  loki-data:
+  grafana-data:
+  langfuse-postgres-data:
+  langfuse-clickhouse-data:
+  langfuse-clickhouse-logs:
+  langfuse-minio-data:

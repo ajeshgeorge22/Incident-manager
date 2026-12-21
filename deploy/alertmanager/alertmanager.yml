@@ -1,0 +1,24 @@
+# Alertmanager -> SentinelAI. The bearer credential is an "ingest"-only API key that the migrate
+# step provisions into the shared secrets volume (python -m app.cli apikeys ensure-file ...).
+route:
+  receiver: sentinelai
+  group_by: [alertname, service, env]
+  group_wait: 10s
+  group_interval: 1m
+  repeat_interval: 4h
+  routes:
+    # SentinelAI's own health alerts are not incidents for SentinelAI to remediate.
+    - matchers: ['alertname=~"Sentinel.*"']
+      receiver: "null"
+
+receivers:
+  - name: sentinelai
+    webhook_configs:
+      - url: http://api:8000/api/v1/incidents/events
+        send_resolved: true
+        max_alerts: 20
+        http_config:
+          authorization:
+            type: Bearer
+            credentials_file: /secrets/alertmanager.key
+  - name: "null"
