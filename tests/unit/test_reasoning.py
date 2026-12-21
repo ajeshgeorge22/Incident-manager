@@ -300,8 +300,11 @@ async def test_selector_rejects_bad_choices(answer: dict[str, Any]) -> None:
 # --- postmortem narrative ------------------------------------------------------------------
 
 
-async def _skeleton(case: Case, recovered: bool) -> Postmortem:
+async def _skeleton(case: Case, recovered: bool, *, repeat_facts: bool = False) -> Postmortem:
     incident, _, analysis, diagnosis = await case.investigate()
+    if repeat_facts:
+        facts_twice = diagnosis.confirmed_facts * 2
+        diagnosis = diagnosis.model_copy(update={"confirmed_facts": facts_twice})
     now = case.harness.clock()
     facts = IncidentFacts(
         incident_id=ID,
@@ -369,3 +372,10 @@ async def test_postmortem_narrative_rejected_when_it_invents_or_overclaims(summa
     pm, record = await PostmortemWriter(case.llm).run(skeleton)
     assert record.outcome == "fallback"
     assert pm == skeleton
+
+
+async def test_a_fact_established_twice_is_reported_once() -> None:
+    pm = await _skeleton(Case(), recovered=True, repeat_facts=True)
+    assert pm.contributing_factors
+    assert len(set(pm.contributing_factors)) == len(pm.contributing_factors)
+    assert len(set(pm.investigation_findings)) == len(pm.investigation_findings)

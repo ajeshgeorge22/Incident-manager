@@ -7,10 +7,10 @@ diagnoses probable root causes from evidence, proposes a recovery plan, waits fo
 approval**, executes the approved (simulated) remediation, verifies recovery and writes the
 postmortem. Six specialised agents are orchestrated with LangGraph.
 
-> 🚧 **Work in progress: Phases 1–5 of 8 are complete** (foundation; LangGraph workflow; AI
+> 🚧 **Work in progress: Phases 1–6 of 8 are complete** (foundation; LangGraph workflow; AI
 > reasoning layer; REST API with authentication, RBAC and a background worker; live observability
 > stack with a fault-injectable demo service, Prometheus, Loki, Tempo, Grafana, OpenTelemetry and
-> self-hosted Langfuse). The dashboard follows. See [docs/architecture.md](docs/architecture.md)
+> self-hosted Langfuse; Streamlit dashboard). More scenarios and the evaluation framework follow. See [docs/architecture.md](docs/architecture.md)
 > for the design and the status of each phase, and [docs/security.md](docs/security.md) for the
 > security controls.
 > All remediation is **simulated**: it changes only the local demo container, never real
@@ -36,13 +36,31 @@ Requirements: Docker Desktop. For local development without Docker: Python 3.12 
 ```bash
 cp .env.example .env
 # Pick a local demo password in .env (development only):  SENTINEL_DEV_SEED_PASSWORD=...
-docker compose up -d --build          # postgres, redis, migrations, API, worker
+docker compose up -d --build          # postgres, redis, migrations, API, worker, dashboard
 curl http://localhost:8000/api/v1/health
 ```
 
 The stack seeds four demo users when `SENTINEL_DEV_SEED_PASSWORD` is set: `admin`, `alice`
 (approver), `bob` (responder) and `victor` (viewer). Interactive API docs:
 <http://localhost:8000/docs>.
+
+All ports are published on `127.0.0.1` only. `BIND_ADDRESS` changes that; the demo passwords are
+public, so do not expose this stack to a network.
+
+### Walk through an incident in the dashboard
+
+1. Open <http://localhost:8501> and sign in as `alice` (approver) with your seed password.
+2. On **Overview**, open **Start a simulated incident** and press **Start incident**.
+3. Open the new incident from the list. **AI investigation** shows the likely cause, its
+   confidence and evidence, metric anomalies, log patterns and similar past incidents.
+4. On **Recovery plan**, review each action, its risk and how it is undone, then approve, reject
+   or request changes. Every action is labelled *Proposed*, *Approved* or *Executed*.
+5. **Execution** shows tool outputs and the recovery checks; **Postmortem** can be downloaded as
+   Markdown.
+
+`bob` (responder) can reject or request changes but not approve; `victor` (viewer) can only read.
+The page follows the incident by itself. Reloading the browser signs you out, because the access
+token is never stored in the browser.
 
 ### Walk through an incident with the API
 
@@ -102,6 +120,7 @@ curl -s "$API/incidents?status=AWAITING_APPROVAL" -H "Authorization: Bearer $BOB
 
 | URL | What |
 |---|---|
+| <http://localhost:8501> | SentinelAI dashboard (demo users above; password in `deploy/live.env`) |
 | <http://localhost:3000> | Grafana (`admin` / `sentinel-grafana-dev`): *SentinelAI* and *orders-api* dashboards, Loki and Tempo linked by trace ID |
 | <http://localhost:9090> | Prometheus (alert rules under *Alerts*) |
 | <http://localhost:9093> | Alertmanager |
@@ -158,6 +177,10 @@ With `SENTINEL_WORKFLOW_DISPATCH=arq` (the default), run the worker too:
 `uv run arq app.worker.WorkerSettings`. arq's signal handling needs Linux or macOS, so on Windows
 use the `worker` container or inline mode.
 
+Run the dashboard against a local API with `uv run streamlit run dashboard/app.py`
+(`SENTINEL_API_URL` defaults to `http://127.0.0.1:8000`). On Windows, use `127.0.0.1` instead of
+`localhost` in connection URLs: `localhost` tries IPv6 first, which adds 2 seconds per connection.
+
 ### Tests and checks
 
 ```bash
@@ -166,8 +189,9 @@ uv run pytest tests/unit              # no external services needed
 uv run pytest tests/workflows         # end-to-end LangGraph runs incl. approval-bypass attempts
 uv run pytest tests/api               # REST API: lifecycle, auth, RBAC, limits, arq worker (+redis)
 uv run pytest tests/unit/test_orders_api.py tests/unit/test_live_telemetry.py   # live adapters
+uv run pytest tests/dashboard        # dashboard pages against a fake API (no services needed)
 uv run ruff check . && uv run ruff format --check .
-uv run mypy app simulator tests
+uv run mypy app simulator dashboard tests
 ```
 
 Integration tests create a temporary database, apply the migrations and drop it afterwards.
@@ -198,13 +222,14 @@ app/
   host.py        composition root for processes that run workflows
   worker.py      arq worker (run_alert, resume_workflow, trigger_scenario, reconcile cron)
   cli.py         user and API-key administration
+dashboard/       Streamlit UI: a pure API client (own image; no app code, database access or secrets)
 migrations/      Alembic (baseline schema, audit-log append-only trigger, users and API keys)
 simulator/       scenario fixtures, simulated environment and world, harness, terminal demo,
                  services/ (orders-api demo service, load generator), live.py (fault injection)
 deploy/          Prometheus rules, Alertmanager, Loki, Tempo, OTel Collector, Grafana dashboards,
                  demo database init, live.env / langfuse.env compose profiles
 knowledge/       runbooks (Markdown with front matter), seeded by `python -m app.knowledge.seed`
-tests/           unit/, integration/, workflows/ and api/
+tests/           unit/, integration/, workflows/, api/ and dashboard/
 docs/            architecture.md, security.md
 ```
 

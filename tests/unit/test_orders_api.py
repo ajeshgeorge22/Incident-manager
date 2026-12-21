@@ -122,6 +122,26 @@ async def test_bad_release_exhausts_the_pool_and_restoring_config_plus_restart_f
         await service.stop()
 
 
+async def test_a_repaired_fault_can_be_injected_again_but_an_active_one_cannot() -> None:
+    from fastapi import HTTPException
+
+    service, _ = make_service()
+    await service.start()
+    try:
+        await service.inject("db_connection_exhaustion")
+        with pytest.raises(HTTPException, match="already active"):
+            await service.inject("db_connection_exhaustion")
+        await service.set_config("DB_POOL_MAX_SIZE", "50")
+        await service.restart()
+        assert service.state.version == "2.14.0"  # repaired without changing the release
+
+        result = await service.inject("db_connection_exhaustion")
+        assert result["previous_version"] == "2.13.2"
+        assert service.state.running_config["DB_POOL_MAX_SIZE"] == "5"
+    finally:
+        await service.stop()
+
+
 async def test_rollback_restores_the_previous_release_configuration() -> None:
     service, _ = make_service()
     await service.start()

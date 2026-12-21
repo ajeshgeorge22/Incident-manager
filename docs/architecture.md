@@ -362,6 +362,9 @@ Every non-terminal state, except `ROLLING_BACK` (which can only escalate), can a
 | D22 | Recovery is gated on user-facing symptoms and the diagnosed cause; anomalies the diagnosis cited only against alternatives are reported but do not gate | A restart briefly raises CPU; that must not fail the verification of a fix that worked. Checks are one-sided: better than the baseline is still recovered |
 | D23 | Demo users, Grafana, Langfuse and the demo admin token use fixed local defaults in `deploy/*.env` and compose | One-command demo; all are refused or replaced in production configuration |
 | D24 | The first 2 minutes after a service appears (or reappears after a gap) are left out of its live metrics; more traffic and falling errors or latency are never treated as faults | A service that is still warming up has no normal level yet, and a recovery must not be diagnosed as a new incident |
+| D25 | The dashboard is an ordinary API client in its own image, without app code, database access or secrets | Every rule (RBAC, plan binding, rate limits, audit) stays enforced in one place; a compromised dashboard gains only the signed-in user's rights |
+| D26 | The approve button carries the plan version and hash that were on screen | If the plan changes while someone is reading, the API refuses the click (409) instead of approving a plan nobody reviewed |
+| D27 | Published ports bind to `127.0.0.1` by default (`BIND_ADDRESS`) | The demo credentials are public |
 
 ## 8. Simulated vs. real
 
@@ -386,7 +389,7 @@ Every non-terminal state, except `ROLLING_BACK` (which can only escalate), can a
 | 3 | LLM agents, providers, grounding validator, pgvector retrieval | **Done** |
 | 4 | REST API, JWT/API-key auth, RBAC, rate limiting, arq worker, reconciler | **Done** |
 | 5 | Live demo service, Prometheus/Loki/Tempo/Grafana, OpenTelemetry, alerting, self-hosted Langfuse | **Done** |
-| 6 | Streamlit dashboard | Planned |
+| 6 | Streamlit dashboard | **Done** |
 | 7 | Remaining six scenarios, evaluation framework | Planned |
 | 8 | CI, README, screenshots, final Compose | Planned |
 
@@ -496,3 +499,29 @@ runs of one incident as a session, and receives only these spans; HTTP framework
 | Plan | `APPLY_CONFIG_CHANGE DB_POOL_MAX_SIZE=50`, then `RESTART_SERVICE`; nothing executes before approval; a responder's approval is refused (403) |
 | Approval → recovered | about 1 minute (the p99 and 5xx rate windows have to drain) |
 | Time to detect / time to resolve | 1.5 min / 2.8 min from the start of user impact |
+
+## 12. Dashboard (Phase 6)
+
+```mermaid
+flowchart LR
+    browser["Browser"] -- "websocket" --> st["Streamlit server<br/>token in session memory"]
+    st -- "REST + bearer token" --> api["FastAPI"]
+```
+
+| Page | Shows |
+|---|---|
+| Overview | Totals, open, waiting and escalated incidents; MTTD, MTTA, MTTR; recovery success rate; incidents by severity; human decisions; start a scenario |
+| Incidents | List with status, severity and service filters |
+| Incident: Summary | Facts, timeline, manual close for escalated or resolved incidents |
+| Incident: AI investigation | Likely cause, confidence, evidence for and against, all hypotheses, metric anomalies, log patterns, similar past incidents, retrieved log lines |
+| Incident: Recovery plan | Actions with risk, expected outcome, side effects and rollback; approve, reject or request changes; earlier versions |
+| Incident: Execution | Tool runs with output and attempts, recovery checks |
+| Incident: Postmortem | The report, downloadable as Markdown |
+| Incident: Audit trail | Hash-chained entries (approvers and admins) |
+
+**Proposed, approved, executed.** The label of each action is derived from the decision on that plan
+version and from execution rows with the same plan hash. Runs of an earlier version therefore
+never make a new, unapproved plan look executed.
+
+**Refresh.** The overview refreshes every 10 seconds. An incident page asks for the status every
+4 seconds, but redraws only when the incident changed, so a comment being typed is not lost.

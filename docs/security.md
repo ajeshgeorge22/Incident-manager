@@ -96,7 +96,14 @@ escalate the incident to a human.
 * **Alertmanager credential.** The `migrate` service provisions an `ingest`-only API key and writes it to a shared volume (`/secrets/alertmanager.key`, owned by the non-root app user). Alertmanager reads it through `credentials_file`. On every start the command keeps a valid key or revokes and replaces it, so the key is never baked into an image or committed.
 * **Self-metrics** (`:9100`) are published only on the compose network, not on the host.
 * **Trace content.** Spans carry metadata, token counts and cost. Prompt and completion text is exported only with `SENTINEL_OTEL_CAPTURE_CONTENT=true`; it is already redacted, but it can contain log excerpts. The local Langfuse profile turns it on for the demo.
-* **Fixed local credentials.** `deploy/live.env`, `deploy/langfuse.env` and the compose defaults hold fixed passwords and keys (Grafana, Langfuse, MinIO, ClickHouse, the demo admin token, the demo users) for a laptop demo. None of them is valid in production configuration, and none of the published ports should be exposed beyond localhost.
+* **Fixed local credentials.** `deploy/live.env`, `deploy/langfuse.env` and the compose defaults hold fixed passwords and keys (Grafana, Langfuse, MinIO, ClickHouse, the demo admin token, the demo users) for a laptop demo. None of them is valid in production configuration, and all ports are published on `127.0.0.1` unless `BIND_ADDRESS` is changed.
+
+## Dashboard (Phase 6)
+
+* **No privileges of its own.** The dashboard container has no database access, secrets or application code. It calls the REST API with the signed-in user's token, so the API enforces every permission. Hiding a button is a convenience, not the control.
+* **Token handling.** The token stays in Streamlit's server-side session memory. It is never placed in a URL, cookie or page, so a reload signs the user out.
+* **Plan binding.** A decision sends the plan version and hash that were displayed. Approving also needs an explicit "I have reviewed" tick. The API refuses the decision if the plan has changed.
+* **Untrusted text.** Text from logs, alerts and the LLM is escaped or shown in tables. Links, images and raw HTML in the rendered postmortem are disabled, so a log line cannot make an approver's browser call an outside address. The downloaded Markdown file is the original report, without this protection.
 
 ## Abuse controls
 
@@ -140,5 +147,6 @@ Every decision, login, account change, agent step, LLM call and tool execution i
 * **TLS.** The API speaks plain HTTP. Put it behind a TLS-terminating reverse proxy, and run uvicorn with `--proxy-headers` so rate limits see real client IPs.
 * **Accounts:** no SSO, OIDC or MFA; no refresh tokens (log in again after expiry); no account lockout beyond rate limiting; no admin HTTP API for users or keys (CLI only).
 * **JWT signing** uses one shared HS256 secret. Moving to asymmetric keys (RS256 or EdDSA) with rotation is future work.
+* **Dashboard logins share one client IP.** The API sees the dashboard container, so its 50 logins per minute per IP limit covers all dashboard users together. The limit per account still applies.
 * **Real infrastructure.** Remediation is simulated, so least-privilege infrastructure credentials are not exercised yet.
 * **Observability backends.** Prometheus, Loki and Tempo accept unauthenticated queries on the compose network (as in their default setup), and their ports are published on localhost for the demo. Real deployments need authentication in front of them.

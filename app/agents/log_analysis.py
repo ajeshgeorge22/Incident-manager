@@ -80,6 +80,10 @@ def mentions_config_key(message: str, key: str) -> bool:
     return sum(p in text for p in parts) >= min(2, len(parts))
 
 
+#: Metrics are sampled, so an episode's first log line can precede its first anomalous sample.
+_EPISODE_LOG_MARGIN = timedelta(minutes=1)
+
+
 class LogAnalysisAgent:
     name = "log_analysis"
 
@@ -225,6 +229,11 @@ class LogAnalysisAgent:
             )
             for a in anomalies
         )
+        # The window can also hold log lines from an earlier, recovered incident or a restart.
+        # "First" means first of this episode, dated by its earliest metric change.
+        since = min((a.started_at for a in anomalies), default=None)
+        if since is not None:
+            problem_logs = [e for e in problem_logs if e.timestamp >= since - _EPISODE_LOG_MARGIN]
         for level in ("WARN", "ERROR"):
             first = next((e for e in problem_logs if e.level == level), None)
             if first is not None:

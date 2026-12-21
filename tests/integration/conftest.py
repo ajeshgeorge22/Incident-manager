@@ -15,7 +15,7 @@ from sqlalchemy.engine import make_url
 
 ROOT = Path(__file__).resolve().parents[2]
 ADMIN_URL = os.environ.get(
-    "SENTINEL_TEST_DATABASE_URL", "postgresql+psycopg://sentinel:sentinel@localhost:5432/sentinel"
+    "SENTINEL_TEST_DATABASE_URL", "postgresql+psycopg://sentinel:sentinel@127.0.0.1:5432/sentinel"
 )
 
 

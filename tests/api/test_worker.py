@@ -27,7 +27,7 @@ from tests.conftest import T0
 
 pytestmark = pytest.mark.integration
 
-REDIS_URL = os.environ.get("SENTINEL_TEST_REDIS_URL", "redis://localhost:6379/15")
+REDIS_URL = os.environ.get("SENTINEL_TEST_REDIS_URL", "redis://127.0.0.1:6379/15")
 
 
 @pytest.fixture

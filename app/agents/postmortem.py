@@ -42,6 +42,10 @@ class TimelineEvent:
     source: str
 
 
+#: A warning seconds before the errors gave nobody time to act.
+_MIN_WARNING_LEAD_SECONDS = 60
+
+
 def _minutes(seconds: float | None) -> str:
     return "n/a" if seconds is None else f"{seconds / 60:.1f} min"
 
@@ -108,9 +112,9 @@ class PostmortemAgent:
             for h in diagnosis.alternative_hypotheses
             if h.supporting_evidence or not h.contradicting_evidence
         ]
-        config_facts = [
-            f.statement for f in diagnosis.confirmed_facts if " changed " in f.statement
-        ]
+        # The same release deployed twice in the window yields the same statement twice.
+        findings = list(dict.fromkeys(f.statement for f in diagnosis.confirmed_facts))
+        config_facts = [s for s in findings if " changed " in s]
         warn_first = next(
             (t for t in analysis.timeline if t.description.startswith("First WARN")), None
         )
@@ -129,7 +133,7 @@ class PostmortemAgent:
             went_poorly.append(
                 "A configuration change reached production without a guard on its value range"
             )
-        if warning_lead and warning_lead > 0:
+        if warning_lead and warning_lead >= _MIN_WARNING_LEAD_SECONDS:
             contributing.append(
                 f"Saturation warnings preceded user-facing errors by {_minutes(warning_lead)} "
                 "without alerting"
@@ -169,9 +173,7 @@ class PostmortemAgent:
             root_cause_evidence=primary.supporting_evidence[:50],
             unresolved_hypotheses=unresolved[:10],
             contributing_factors=contributing[:20],
-            investigation_findings=([f.statement for f in diagnosis.confirmed_facts] + ruled_out)[
-                :30
-            ],
+            investigation_findings=(findings + ruled_out)[:30],
             recovery_actions_performed=performed[:30],
             recovery_verification=(
                 f"{sum(c.passed for c in verification.checks)}/{len(verification.checks)} "
@@ -249,7 +251,7 @@ def render_markdown(pm: Postmortem) -> str:
     lines = [
         f"# Postmortem: {pm.title}",
         "",
-        f"**Incident:** `{pm.incident_id}` Â· **Severity:** {pm.severity.value} Â· "
+        f"**Incident:** `{pm.incident_id}` · **Severity:** {pm.severity.value} · "
         f"**Services:** {', '.join(pm.affected_services)}",
         "",
         "## Executive summary",

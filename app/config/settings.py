@@ -33,9 +33,9 @@ class Settings(BaseSettings):
     log_json: bool = True
 
     # --- Storage -----------------------------------------------------------------------------
-    database_url: str = "postgresql+psycopg://sentinel:sentinel@localhost:5432/sentinel"
+    database_url: str = "postgresql+psycopg://sentinel:sentinel@127.0.0.1:5432/sentinel"
     database_pool_size: int = Field(default=10, ge=1, le=100)
-    redis_url: str = "redis://localhost:6379/0"
+    redis_url: str = "redis://127.0.0.1:6379/0"
 
     # --- LLM ---------------------------------------------------------------------------------
     # "fake" is a deterministic, offline provider driven by scenario fixtures. It is the default
@@ -98,9 +98,9 @@ class Settings(BaseSettings):
     # "live": Prometheus, Loki and Tempo, with remediation sent to the demo services' control
     # plane (docker compose --profile observability). Still SIMULATED services, never real infra.
     telemetry_provider: Literal["simulated", "live"] = "simulated"
-    prometheus_url: str = "http://localhost:9090"
-    loki_url: str = "http://localhost:3100"
-    tempo_url: str = "http://localhost:3200"
+    prometheus_url: str = "http://127.0.0.1:9090"
+    loki_url: str = "http://127.0.0.1:3100"
+    tempo_url: str = "http://127.0.0.1:3200"
     telemetry_http_timeout_seconds: float = Field(default=10.0, gt=0, le=120)
     # Control-plane base URL per demo service, e.g. {"orders-api": "http://orders-api:8080"}.
     demo_service_urls: dict[str, str] = Field(default_factory=dict)

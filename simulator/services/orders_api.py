@@ -74,7 +74,7 @@ class OrdersSettings(BaseSettings):
 
     service_name: str = "orders-api"
     environment: str = "production"
-    db_url: str = "postgresql://orders_app:orders_app@localhost:5432/orders"
+    db_url: str = "postgresql://orders_app:orders_app@127.0.0.1:5432/orders"
     admin_token: SecretStr | None = None
     loki_url: str | None = None
     otel_endpoint: str | None = None
@@ -479,7 +479,11 @@ class OrdersService:
         if fault is None:
             raise HTTPException(404, f"unknown scenario {scenario!r}")
         if self.state.version == fault["version"]:
-            raise HTTPException(409, f"{scenario} is already active; reset first")
+            config = self.state.running_config
+            if all(config.get(k) == v for k, v in fault["config"].items()):
+                raise HTTPException(409, f"{scenario} is already active; reset first")
+            # Repaired in place (config fix, release unchanged): start again from the good release.
+            await self.reset()
         result = await self.deploy(
             fault["version"],
             fault["config"],

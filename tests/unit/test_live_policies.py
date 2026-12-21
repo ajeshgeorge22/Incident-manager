@@ -15,7 +15,7 @@ from app.agents.log_analysis import LogAnalysisAgent
 from app.agents.verification import VerificationAgent, ruled_out_evidence
 from app.policy.hypotheses import diverse_evidence
 from app.policy.impact import is_user_facing
-from app.schemas.evidence import MetricSample, MetricSeries
+from app.schemas.evidence import LogEntry, MetricSample, MetricSeries
 from app.schemas.log_analysis import LogAnalysis, MetricAnomaly
 from tests import factories as f
 
@@ -262,3 +262,25 @@ async def test_only_a_drop_in_traffic_is_a_user_facing_symptom(
     agent = VerificationAgent(now, lambda: f.NOW, attempts=1, interval_seconds=0)  # type: ignore[arg-type]
     result = await agent.run(f.INCIDENT_ID, analysis, [series("http_5xx_ratio", [0.0] * 10)])
     assert result.recovered is not gates
+
+
+def test_first_warning_and_error_ignore_logs_from_an_earlier_incident() -> None:
+    def log(minute: float, level: str) -> LogEntry:
+        return LogEntry(
+            evidence_id=f"log:sim:dbx:{level}{minute}",
+            timestamp=T + timedelta(minutes=minute),
+            service="orders-api",
+            level=level,
+            message=f"{level} message",
+        )
+
+    # The pool shrinks at minute 10; the logs at minutes 1 and 4 belong to the previous incident.
+    anomalies = LogAnalysisAgent._metric_anomalies(
+        [series("db_pool_max_size", [50.0] * 20 + [5.0] * 8)]
+    )
+    logs = [log(1, "WARN"), log(4, "ERROR"), log(9.5, "WARN"), log(11, "ERROR")]
+    timeline = LogAnalysisAgent._timeline(logs, anomalies, [])
+    firsts = [t.timestamp for t in timeline if t.description.startswith("First")]
+    assert firsts == [T + timedelta(minutes=9.5), T + timedelta(minutes=11)]
+    # Without any anomaly there is no episode to date, so nothing is hidden.
+    assert len(LogAnalysisAgent._timeline(logs, [], [])) == 2

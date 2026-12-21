@@ -39,6 +39,15 @@ dev = [
     "uv>=0.14",
 ]
 
+# The dashboard runs in its own image with only these packages: it is a client of the REST API.
+dashboard = [
+    "streamlit>=1.50",
+    "httpx>=0.27",
+]
+
+[tool.uv]
+default-groups = ["dev", "dashboard"]
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
@@ -75,5 +84,5 @@ plugins = ["pydantic.mypy"]
 exclude = ["migrations/"]
 
 [[tool.mypy.overrides]]
-module = ["pgvector.*"]
+module = ["pgvector.*", "pandas.*"]
 ignore_missing_imports = true

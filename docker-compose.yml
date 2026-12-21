@@ -5,12 +5,13 @@
 #   docker compose --env-file deploy/live.env --env-file deploy/langfuse.env up -d   # + Langfuse
 #
 # Profiles:
-#   (core)          postgres, redis, migrate, api, worker
+#   (core)          postgres, redis, migrate, api, worker, dashboard
 #   observability   orders-api demo service + load, prometheus, alertmanager, grafana, loki,
 #                   tempo, otel-collector, postgres-exporter
 #   langfuse        self-hosted Langfuse v4 (web, worker, clickhouse, minio, its own pg/redis)
 #
-# Every credential below is a LOCAL DEVELOPMENT default. Override them in .env (never commit .env).
+# Ports are published on this computer only (BIND_ADDRESS=127.0.0.1), because the credentials below
+# are fixed. Every credential below is a LOCAL DEVELOPMENT default. Override them in .env (never commit .env).
 
 name: sentinel-ai
 
@@ -83,7 +84,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sentinel}
       POSTGRES_DB: ${POSTGRES_DB:-sentinel}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "${BIND_ADDRESS:-127.0.0.1}:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -96,7 +97,7 @@ services:
     image: redis:7.4-alpine
     command: ["redis-server", "--appendonly", "yes"]
     ports:
-      - "${REDIS_PORT:-6379}:6379"
+      - "${BIND_ADDRESS:-127.0.0.1}:${REDIS_PORT:-6379}:6379"
     volumes:
       - redis-data:/data
     healthcheck:
@@ -130,7 +131,7 @@ services:
     command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
     environment: *app-env
     ports:
-      - "${API_PORT:-8000}:8000"
+      - "${BIND_ADDRESS:-127.0.0.1}:${API_PORT:-8000}:8000"
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -158,6 +159,24 @@ services:
       timeout: 10s
       retries: 3
       start_period: 20s
+
+  # The operator's web page. It gets the API's address and nothing else.
+  dashboard:
+    build:
+      context: .
+      target: dashboard
+    environment:
+      SENTINEL_API_URL: http://api:8000
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${DASHBOARD_PORT:-8501}:8501"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8501/_stcore/health').status == 200 else 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
   # --------------------------------------------------------------------- observability
   # Demo database and least-privilege roles on the shared server (idempotent one-shot).
@@ -231,7 +250,7 @@ services:
       - --storage.tsdb.path=/prometheus
       - --storage.tsdb.retention.time=7d
     ports:
-      - "${PROMETHEUS_PORT:-9090}:9090"
+      - "${BIND_ADDRESS:-127.0.0.1}:${PROMETHEUS_PORT:-9090}:9090"
     volumes:
       - ./deploy/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./deploy/prometheus/rules:/etc/prometheus/rules:ro
@@ -244,7 +263,7 @@ services:
       - --config.file=/etc/alertmanager/alertmanager.yml
       - --storage.path=/alertmanager
     ports:
-      - "${ALERTMANAGER_PORT:-9093}:9093"
+      - "${BIND_ADDRESS:-127.0.0.1}:${ALERTMANAGER_PORT:-9093}:9093"
     volumes:
       - ./deploy/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
       - sentinel-secrets:/secrets:ro
@@ -291,7 +310,7 @@ services:
       GF_ANALYTICS_REPORTING_ENABLED: "false"
       GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
     ports:
-      - "${GRAFANA_PORT:-3000}:3000"
+      - "${BIND_ADDRESS:-127.0.0.1}:${GRAFANA_PORT:-3000}:3000"
     volumes:
       - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./deploy/grafana/dashboards:/var/lib/grafana/dashboards:ro
@@ -402,7 +421,7 @@ services:
       LANGFUSE_INIT_USER_NAME: admin
       LANGFUSE_INIT_USER_PASSWORD: ${LANGFUSE_ADMIN_PASSWORD:-sentinel-langfuse-dev}
     ports:
-      - "${LANGFUSE_PORT:-3001}:3000"
+      - "${BIND_ADDRESS:-127.0.0.1}:${LANGFUSE_PORT:-3001}:3000"
     depends_on: *langfuse-deps
 
 volumes:
