@@ -1,4 +1,4 @@
-"""One incident: summary, AI investigation, recovery plan and approval, execution, postmortem.
+"""One incident: summary, workflow, investigation, plan and approval, execution, postmortem.
 
 Text from logs, alerts and the LLM is untrusted. It is shown in tables, ``st.text`` or escaped
 Markdown (``plain``), so it cannot add links, images or styling to a page used for approvals.
@@ -23,6 +23,7 @@ from dashboard.display import (
     when,
 )
 from dashboard.views import recovery
+from dashboard.workflow_graph import step_name, steps_taken, workflow_dot
 
 
 def render(incident_id: UUID) -> None:
@@ -31,13 +32,28 @@ def render(incident_id: UUID) -> None:
     _watch(incident_id, detail["status"], detail["updated_at"])
     _header(detail)
 
-    names = ["Summary", "AI investigation", "Recovery plan", "Execution", "Postmortem"]
+    names = [
+        "Summary",
+        "Workflow",
+        "AI investigation",
+        "Recovery plan",
+        "Execution",
+        "Postmortem",
+    ]
     if session.user().can_approve:
         names.append("Audit trail")
-    tabs = dict(zip(names, st.tabs(names), strict=True))
+    opening = session.opening_tab()
+    tabs = dict(
+        zip(
+            names, st.tabs(names, default=opening, key=f"tabs-{incident_id}-{opening}"), strict=True
+        )
+    )
+    events = session.client().timeline(incident_id)
     investigation = session.client().investigation(incident_id)
     with tabs["Summary"]:
-        _summary(incident_id, detail)
+        _summary(incident_id, detail, events)
+    with tabs["Workflow"]:
+        _workflow(detail, events)
     with tabs["AI investigation"]:
         _investigation(investigation)
     with tabs["Recovery plan"]:
@@ -78,7 +94,7 @@ def _header(detail: dict[str, Any]) -> None:
         st.error(f"Handed over to people: {plain(detail['escalation_reason'])}")
 
 
-def _summary(incident_id: UUID, detail: dict[str, Any]) -> None:
+def _summary(incident_id: UUID, detail: dict[str, Any], events: list[dict[str, Any]]) -> None:
     facts = {
         "Service": detail["service"],
         "Category": humanise(detail["category"]),
@@ -100,7 +116,41 @@ def _summary(incident_id: UUID, detail: dict[str, Any]) -> None:
     st.dataframe(
         [
             {"Time": when(e["occurred_at"]), "Event": e["summary"], "Source": e["source"]}
-            for e in session.client().timeline(incident_id)
+            for e in events
+        ],
+        hide_index=True,
+        width="stretch",
+    )
+
+
+def _workflow(detail: dict[str, Any], events: list[dict[str, Any]]) -> None:
+    steps = steps_taken(detail["detected_at"], events)
+    now = steps[-1]
+    st.markdown(
+        f"**Started:** {step_name(steps[0].status)} at {steps[0].entered_at:%H:%M:%S} UTC  \n"
+        f"**{'Finished' if now.status == 'CLOSED' else 'Current step'}:** "
+        f"{step_name(now.status)} since {now.entered_at:%H:%M:%S} UTC"
+    )
+    st.graphviz_chart(
+        workflow_dot(steps),
+        width="stretch",
+        alt="Steps so far: " + ", ".join(step_name(s.status) for s in steps),
+    )
+    st.caption(
+        "Green steps are done, the thick border marks the latest one, dashed steps were not "
+        "reached. All times are UTC."
+    )
+    st.dataframe(
+        [
+            {
+                "Step": step_name(s.status),
+                "Entered (UTC)": f"{s.entered_at:%Y-%m-%d %H:%M:%S}",
+                "Time in step": "under 1 s"
+                if s.seconds is not None and s.seconds < 1
+                else duration(s.seconds),
+                "Reason": s.reason,
+            }
+            for s in steps
         ],
         hide_index=True,
         width="stretch",

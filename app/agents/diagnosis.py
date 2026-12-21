@@ -267,6 +267,8 @@ class DiagnosisAgent:
         cause = self._correlated_change(sig, supporting, bundle)
         if cause is not None:
             deploy, key, (old, new) = cause
+            earlier = self._before(deploy, analysis)
+            supporting = [e for e in supporting if e not in earlier]
             supporting.append(deploy.evidence_id)
             statement = f"{_change_statement(deploy, key, old, new, deploy.service)}. {statement}"
         elif sig.release != "none":
@@ -300,6 +302,13 @@ class DiagnosisAgent:
         )
 
     @staticmethod
+    def _before(deploy: DeploymentEvent, analysis: LogAnalysis) -> set[str]:
+        """Log lines and spans older than ``deploy``: they cannot be its effect."""
+        return {
+            e.evidence_id for e in analysis.relevant_logs if e.timestamp < deploy.deployed_at
+        } | {s.evidence_id for s in analysis.relevant_traces if s.start_time < deploy.deployed_at}
+
+    @staticmethod
     def _correlated_change(
         sig: Signature, supporting: list[str], bundle: EvidenceBundle
     ) -> tuple[DeploymentEvent, str, tuple[str, str]] | None:
@@ -311,7 +320,8 @@ class DiagnosisAgent:
         for deploy in sorted(bundle.deployments, key=lambda d: d.deployed_at, reverse=True):
             for key, change in deploy.config_changes.items():
                 if key.lower() in supporting_metrics or any(
-                    mentions_config_key(e.message, key) for e in supporting_logs
+                    e.timestamp >= deploy.deployed_at and mentions_config_key(e.message, key)
+                    for e in supporting_logs
                 ):
                     return deploy, key, change
         return None

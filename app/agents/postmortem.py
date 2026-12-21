@@ -13,7 +13,7 @@ from datetime import datetime
 
 from app.core.enums import HypothesisStatus, Severity
 from app.policy.hypotheses import promote_after_recovery
-from app.policy.impact import estimate_impact_start
+from app.policy.impact import estimate_impact_start, is_user_facing
 from app.schemas.diagnosis import Diagnosis
 from app.schemas.execution import ActionExecutionResult, VerificationResult
 from app.schemas.log_analysis import LogAnalysis
@@ -173,7 +173,7 @@ class PostmortemAgent:
             ],
             customer_impact=facts.business_impact or UNKNOWN,
             customer_impact_evidence=[
-                a.evidence_ids[0] for a in analysis.metric_anomalies if "5xx" in a.metric
+                a.evidence_ids[0] for a in analysis.metric_anomalies if is_user_facing(a)
             ][:20],
             detection_method=f"{facts.detection_source} alert '{facts.alert_name}'"[:300],
             technical_root_cause=primary.statement,
@@ -268,6 +268,11 @@ def render_markdown(pm: Postmortem) -> str:
         "## Impact",
         pm.customer_impact,
         "",
+        *(
+            ["Evidence: " + ", ".join(f"`{e}`" for e in pm.customer_impact_evidence), ""]
+            if pm.customer_impact_evidence
+            else []
+        ),
         "## Detection",
         pm.detection_method,
         "",

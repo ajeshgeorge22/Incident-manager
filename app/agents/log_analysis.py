@@ -13,7 +13,7 @@ import re
 import statistics
 import uuid
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 
 from app.policy.impact import LOWER_IS_BETTER
@@ -88,6 +88,28 @@ def mentions_config_key(message: str, key: str) -> bool:
 _EPISODE_LOG_MARGIN = timedelta(minutes=1)
 
 
+def current_episode(bundle: EvidenceBundle, anomalies: list[MetricAnomaly]) -> EvidenceBundle:
+    """Leave out warnings, errors and failed spans from before this incident began.
+
+    The window can also hold the end of an earlier, recovered incident or a restart. Those
+    problems are real but say nothing about this one, so they must not count as its evidence. The
+    episode is dated by its earliest metric change; without one there is nothing to date it by and
+    everything is kept.
+    """
+    if not anomalies:
+        return bundle
+    since = min(a.started_at for a in anomalies) - _EPISODE_LOG_MARGIN
+    return replace(
+        bundle,
+        logs=[e for e in bundle.logs if e.level not in _PROBLEM_LEVELS or e.timestamp >= since],
+        traces=[
+            s
+            for s in bundle.traces
+            if s.status != "ERROR" or s.start_time + timedelta(milliseconds=s.duration_ms) >= since
+        ],
+    )
+
+
 class LogAnalysisAgent:
     name = "log_analysis"
 
@@ -111,6 +133,9 @@ class LogAnalysisAgent:
         return bundle
 
     def analyze(self, incident_id: uuid.UUID, bundle: EvidenceBundle) -> LogAnalysis:
+        anomalies = self._metric_anomalies(bundle.metrics)
+        retrieved = bundle.evidence_ids()
+        bundle = current_episode(bundle, anomalies)
         problem_logs = [e for e in bundle.logs if e.level in _PROBLEM_LEVELS]
         error_spans = [s for s in bundle.traces if s.status == "ERROR"]
         error_trace_ids = {e.trace_id for e in problem_logs if e.trace_id} | {
@@ -126,7 +151,6 @@ class LogAnalysisAgent:
             or any(mentions_config_key(e.message, key) for key in changed_keys)
         ][:200]
         relevant_traces = [s for s in bundle.traces if s.trace_id in error_trace_ids][:100]
-        anomalies = self._metric_anomalies(bundle.metrics)
 
         missing: list[str] = []
         if not bundle.logs:
@@ -142,7 +166,7 @@ class LogAnalysisAgent:
 
         return LogAnalysis(
             incident_id=incident_id,
-            evidence_index=bundle.evidence_ids(),
+            evidence_index=retrieved,
             relevant_logs=relevant_logs,
             error_patterns=self._error_patterns(problem_logs),
             timeline=self._timeline(problem_logs, anomalies, bundle.deployments),
@@ -238,11 +262,6 @@ class LogAnalysisAgent:
             )
             for a in anomalies
         )
-        # The window can also hold log lines from an earlier, recovered incident or a restart.
-        # "First" means first of this episode, dated by its earliest metric change.
-        since = min((a.started_at for a in anomalies), default=None)
-        if since is not None:
-            problem_logs = [e for e in problem_logs if e.timestamp >= since - _EPISODE_LOG_MARGIN]
         for level in ("WARN", "ERROR"):
             first = next((e for e in problem_logs if e.level == level), None)
             if first is not None:

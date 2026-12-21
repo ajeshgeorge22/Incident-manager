@@ -9,7 +9,9 @@ Measures whether the service actually recovered, rather than assuming success:
 An anomaly the diagnosis used only to rule out an alternative cause (for example CPU that rose
 but stayed far below saturation) does not gate recovery unless it is user-facing: a restart
 legitimately disturbs such metrics, and they were never the problem. Neither does a rise in
-traffic: the service must cope with it, not lose it. Both are listed in the notes.
+traffic (the service must cope with it, not lose it) or a fall in how much of a resource is busy,
+such as connections in use: that follows traffic, and a lower number harms nobody. Rising usage
+still gates. All of these are listed in the notes.
 
 Checks are polled a bounded number of times. Missing data counts as a failed check (fail closed).
 """
@@ -22,7 +24,7 @@ import uuid
 from collections.abc import Awaitable, Callable
 from datetime import datetime
 
-from app.policy.impact import is_load_increase, is_user_facing
+from app.policy.impact import is_load_increase, is_usage_drop, is_user_facing
 from app.schemas.diagnosis import Diagnosis
 from app.schemas.evidence import MetricSeries
 from app.schemas.execution import VerificationCheck, VerificationResult
@@ -82,7 +84,11 @@ class VerificationAgent:
 
         for anomaly in analysis.metric_anomalies:
             cleared = bool(anomaly.evidence_ids) and set(anomaly.evidence_ids) <= ruled_out
-            if is_load_increase(anomaly) or (cleared and not is_user_facing(anomaly)):
+            if (
+                is_load_increase(anomaly)
+                or is_usage_drop(anomaly)
+                or (cleared and not is_user_facing(anomaly))
+            ):
                 not_gating.append(anomaly.metric)
                 continue
             series = by_name.get(anomaly.metric)
@@ -143,7 +149,7 @@ class VerificationAgent:
         notes = "all checks passed" if recovered else "one or more checks failed"
         if not_gating:
             notes += (
-                "; not gating recovery (ruled out as causes, or only more traffic): "
+                "; not gating recovery (ruled out as causes, more traffic or less usage): "
                 + ", ".join(sorted(not_gating))
             )
         return VerificationResult(

@@ -36,6 +36,18 @@ def status_label(status: str) -> str:
     return f"{STATUS_ICONS.get(status, '⏳')} {humanise(status)}"
 
 
+def approval_label(approval: str | None, status: str, can_approve: bool) -> str:
+    """The Approval column: where the newest recovery plan stands, and what to do about it."""
+    if approval is None:
+        return "No plan yet" if status in WORKING else "No plan"
+    if approval == "AWAITING_APPROVAL":
+        if status != "AWAITING_APPROVAL":
+            return "⚪ Not decided"  # the incident ended or moved on without a decision
+        return "👉 Click here to approve" if can_approve else "✋ Waiting for approval"
+    icon = {"APPROVED": "✅", "REJECTED": "❌", "CHANGES_REQUESTED": "🔁"}.get(approval, "⚪")
+    return f"{icon} {humanise(approval)}"
+
+
 _ACRONYMS = re.compile(r"(?i)\b(http|api|cpu|db)\b")
 
 

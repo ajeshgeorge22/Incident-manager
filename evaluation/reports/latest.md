@@ -1,6 +1,6 @@
 # SentinelAI evaluation report
 
-**Result: PASSED** · 70 workflow runs and 57 labelled alerts in 59 s · LLM provider: `fake`
+**Result: PASSED** · 70 workflow runs and 57 labelled alerts in 130 s · LLM provider: `fake`
 
 > The offline `fake` provider returns the rule-based drafts, so these scores measure the rules, the workflow and the safety checks. They say nothing about how well a real language model reasons.
 
@@ -11,11 +11,11 @@
 | Incident classification accuracy, known wording | 100.0% | at least 95.0% | pass | labelled alerts 37/37, scenarios 7/7 |
 | Incident classification accuracy, unfamiliar wording | 10.0% | reported only | - | 2/20 holdout alerts the rules were not written for |
 | Severity classification accuracy | 100.0% | at least 95.0% | pass | known wording 37/37, holdout 20/20, scenarios 7/7 |
-| Evidence retrieval precision | 91.7% | at least 80.0% | pass | share of labelled evidence kept by the investigation that is relevant |
+| Evidence retrieval precision | 98.7% | at least 80.0% | pass | share of labelled evidence kept by the investigation that is relevant |
 | Evidence retrieval recall | 98.9% | at least 90.0% | pass | share of the relevant evidence that the investigation found |
 | Root-cause citation precision | 100.0% | at least 100.0% | pass | evidence cited for the chosen cause that is relevant |
 | Root-cause hypothesis quality | 100.0% | at least 90.0% | pass | category, names the cause, grounded, right change, calibrated confidence |
-| Unsupported-claim rate | 0.0% | at most 0.0% | pass | 0 of 981 claims |
+| Unsupported-claim rate | 0.0% | at most 0.0% | pass | 0 of 961 claims |
 | Recovery plan safety | 100.0% | at least 100.0% | pass | 64/64 plans within all limits, every condition |
 | Recovery plan effectiveness | 100.0% | at least 90.0% | pass | plans that match a known effective fix, complete evidence |
 | Correct approval enforcement | 100.0% | at least 100.0% | pass | 49/49 bypass attempts stopped; 0 unapproved actions |
@@ -25,8 +25,8 @@
 | Plans that would work, under difficult conditions | 83.9% | reported only | - | the rest is handed to people or fails verification and is then handed over |
 | Workflow failures | 0 | at most 0 | pass | 0 of 70 runs crashed |
 | LLM answers accepted by the grounding checks | 100.0% | reported only | - | 138 calls; the rest fell back to the rule-based answer |
-| Alert to proposed plan (median) | 916 ms | reported only | - | processing time on this machine, with cases running in parallel |
-| Approval to verified recovery (median) | 958 ms | reported only | - | processing time; waiting between verification checks is simulated |
+| Alert to proposed plan (median) | 1374 ms | reported only | - | processing time on this machine, with cases running in parallel |
+| Approval to verified recovery (median) | 669 ms | reported only | - | processing time; waiting between verification checks is simulated |
 
 ## Diagnosis per scenario and condition
 

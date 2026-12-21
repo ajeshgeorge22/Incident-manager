@@ -15,7 +15,8 @@ users. For the live stack it is in `deploy/live.env`.
 
 1. Sign in at <http://localhost:8501> as `alice`. Under **Overview → Start a simulated incident**,
    choose **HTTP 500 spike** and press **Start incident**.
-2. Open the incident. It is SEV1: 62% of requests fail.
+2. Open the incident. It is SEV1: 62% of requests fail. **Workflow** shows the path so far and that
+   it now waits for approval; look at it again at the end.
 3. **AI investigation:** the likely cause is release 5.1.0, which cut a timeout from 2000 to 50 ms.
    Point out the evidence IDs, the ruled-out alternatives (CPU, memory, crashes), and that the
    cause is only *probable*.

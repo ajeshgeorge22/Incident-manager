@@ -98,9 +98,10 @@ The first build takes a few minutes. Then:
 1. Open <http://localhost:8501> and sign in as `alice` with your password.
 2. On **Overview**, open **Start a simulated incident**, choose a scenario and press **Start
    incident**.
-3. Open the incident. **AI investigation** shows the likely cause, the evidence and the
+3. Open the incident. **Workflow** draws the path it has taken and the step it is on now.
+   **AI investigation** shows the likely cause, the evidence and the
    alternatives that were ruled out.
-4. On **Recovery plan**, review each action, its risk and how it is undone. Approve it, reject it
+4. On **Recovery plan** (or straight from the list: **Click here to approve**), review each action, its risk and how it is undone. Approve it, reject it
    or request changes.
 5. **Execution** shows what ran and the recovery checks. **Postmortem** can be downloaded.
 
@@ -124,6 +125,7 @@ stack from end to end: `uv run python scripts/smoke.py` (with `SENTINEL_DEV_SEED
 |---|---|
 | **Overview**<br/>![Overview](docs/images/overview.png) | **Execution and recovery checks**<br/>![Execution](docs/images/execution.png) |
 | **Recovery plan and decision**<br/>![Recovery plan](docs/images/plan.png) | **Postmortem**<br/>![Postmortem](docs/images/postmortem.png) |
+| **Workflow: the path taken, including a failed recovery check**<br/>![Workflow](docs/images/workflow.png) | |
 | **Live demo service in Grafana, two incidents**<br/>![Grafana](docs/images/grafana-orders.png) | **One recovery as a trace in Langfuse**<br/>![Langfuse](docs/images/langfuse.png) |
 
 ## Scenarios

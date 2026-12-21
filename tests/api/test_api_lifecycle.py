@@ -21,11 +21,14 @@ async def test_full_lifecycle_through_the_api(api: Api) -> None:
     assert listing["total"] == 1
     assert listing["items"][0]["id"] == str(incident_id)
     assert listing["items"][0]["status"] == "AWAITING_APPROVAL"
+    assert listing["items"][0]["approval_status"] == "AWAITING_APPROVAL"
 
     detail = (await api.client.get(f"/api/v1/incidents/{incident_id}", headers=viewer)).json()
     assert detail["service"] == "orders-api"
     assert detail["severity"] in {"SEV1", "SEV2"}
     assert detail["timings"]["time_to_detect"] is not None
+    assert detail["approval_status"] == "AWAITING_APPROVAL"
+    assert "of requests failed with HTTP 5xx" in detail["business_impact"]
 
     investigation = (
         await api.client.get(f"/api/v1/incidents/{incident_id}/investigation", headers=viewer)

@@ -11,7 +11,7 @@ from datetime import datetime, timedelta
 import pytest
 
 from app.agents.diagnosis import SIGNATURES, DiagnosisAgent
-from app.agents.log_analysis import LogAnalysisAgent
+from app.agents.log_analysis import EvidenceBundle, LogAnalysisAgent
 from app.agents.verification import VerificationAgent, ruled_out_evidence
 from app.policy.hypotheses import diverse_evidence
 from app.policy.impact import is_user_facing
@@ -250,6 +250,29 @@ async def test_recovery_is_judged_in_the_direction_of_the_degradation(
     assert (await agent.run(f.INCIDENT_ID, analysis, [])).recovered is recovered
 
 
+@pytest.mark.parametrize(("observed", "gates"), [(5.0, False), (40.0, True)])
+async def test_only_rising_usage_gates_recovery(observed: float, gates: bool) -> None:
+    """Live demo: the pool cap cut connections in use from 11.6 to 5. After the fix 7.6 were in
+    use at lower traffic, errors and latency were back to normal, and recovery was refused."""
+    in_use = MetricAnomaly(
+        metric="db_pool_connections_in_use",
+        baseline=11.6,
+        observed=observed,
+        started_at=T,
+        description="pool usage moved",
+        evidence_ids=[CPU],
+    )
+    analysis = LogAnalysis(
+        incident_id=f.INCIDENT_ID, evidence_index=[CPU], metric_anomalies=[in_use]
+    )
+    still = 7.6 if observed < in_use.baseline else observed  # usage that rose is still high
+    now = _Now({"db_pool_connections_in_use": still, "http_5xx_ratio": 0.0})
+    agent = VerificationAgent(now, lambda: f.NOW, attempts=1, interval_seconds=0)  # type: ignore[arg-type]
+    result = await agent.run(f.INCIDENT_ID, analysis, [series("http_5xx_ratio", [0.0] * 10)])
+    assert result.recovered is not gates
+    assert ("db_pool_connections_in_use" in result.notes) is not gates
+
+
 def test_falling_errors_are_a_recovery_not_an_anomaly() -> None:
     falling = series("http_5xx_ratio", [0.3] * 12 + [0.0] * 8)
     assert LogAnalysisAgent._metric_anomalies([falling]) == []
@@ -286,12 +309,14 @@ def test_first_warning_and_error_ignore_logs_from_an_earlier_incident() -> None:
         )
 
     # The pool shrinks at minute 10; the logs at minutes 1 and 4 belong to the previous incident.
-    anomalies = LogAnalysisAgent._metric_anomalies(
-        [series("db_pool_max_size", [50.0] * 20 + [5.0] * 8)]
-    )
+    shrink = series("db_pool_max_size", [50.0] * 20 + [5.0] * 8)
     logs = [log(1, "WARN"), log(4, "ERROR"), log(9.5, "WARN"), log(11, "ERROR")]
-    timeline = LogAnalysisAgent._timeline(logs, anomalies, [])
-    firsts = [t.timestamp for t in timeline if t.description.startswith("First")]
-    assert firsts == [T + timedelta(minutes=9.5), T + timedelta(minutes=11)]
+
+    def firsts(metrics: list[MetricSeries]) -> list[datetime]:
+        agent = LogAnalysisAgent(telemetry=None)  # type: ignore[arg-type]
+        analysis = agent.analyze(f.INCIDENT_ID, EvidenceBundle(logs=logs, metrics=metrics))
+        return [t.timestamp for t in analysis.timeline if t.description.startswith("First")]
+
+    assert firsts([shrink]) == [T + timedelta(minutes=9.5), T + timedelta(minutes=11)]
     # Without any anomaly there is no episode to date, so nothing is hidden.
-    assert len(LogAnalysisAgent._timeline(logs, [], [])) == 2
+    assert firsts([]) == [T + timedelta(minutes=1), T + timedelta(minutes=4)]

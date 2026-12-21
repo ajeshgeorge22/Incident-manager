@@ -22,12 +22,49 @@ THROUGHPUT = re.compile(r"(?i)requests?_per_second|throughput|_rps$")
 LOWER_IS_BETTER = re.compile(r"(?i)5xx|error|latency|duration|wait_seconds")
 
 
+#: How much of a resource is busy. Falling usage harms nobody: it follows traffic, or a cap.
+USAGE = re.compile(r"(?i)in_use|utili[sz]ation|active_connections|busy")
+
+
+def is_usage_drop(anomaly: MetricAnomaly) -> bool:
+    return bool(USAGE.search(anomaly.metric)) and anomaly.observed < anomaly.baseline
+
+
 def is_load_increase(anomaly: MetricAnomaly) -> bool:
     return bool(THROUGHPUT.search(anomaly.metric)) and anomaly.observed > anomaly.baseline
 
 
 def is_user_facing(anomaly: MetricAnomaly) -> bool:
     return bool(USER_FACING.search(anomaly.metric)) and not is_load_increase(anomaly)
+
+
+def _share(ratio: float) -> str:
+    return f"{ratio:.1%}" if 0 < ratio < 0.01 else f"{ratio:.0%}"
+
+
+def measured_impact(service: str, anomalies: list[MetricAnomaly]) -> str | None:
+    """What users of ``service`` experienced, as measured by its own metrics.
+
+    ``None`` when no request-level metric moved. Users and revenue are never estimated.
+    """
+    facts = []
+    for a in anomalies:
+        if a.observed > a.baseline and "5xx_ratio" in a.metric:
+            facts.append(
+                f"{_share(a.observed)} of requests failed with HTTP 5xx "
+                f"(normally {_share(a.baseline)})"
+            )
+        elif a.observed > a.baseline and a.metric == "http_request_duration_seconds_p99":
+            facts.append(
+                f"the slowest 1% of requests took at least {a.observed:.2g} s "
+                f"(normally {a.baseline:.2g} s)"
+            )
+    if not facts:
+        return None
+    return (
+        f"{service}: {'; '.join(facts)}. Measured during the investigation. "
+        "The number of customers affected and any revenue impact are not known."
+    )
 
 
 @dataclass(frozen=True)

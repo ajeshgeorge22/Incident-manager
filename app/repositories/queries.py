@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.enums import IncidentStatus, Severity
+from app.core.enums import IncidentStatus, PlanStatus, Severity
 from app.core.state_machine import OPEN_STATUSES
 from app.models import (
     ApprovalRecordRow,
@@ -89,6 +89,18 @@ class IncidentQueries:
             .order_by(RecoveryPlanRecord.version.desc())
         )
         return [(p, a) for p, a in rows.all()]
+
+    async def approval_statuses(
+        self, incident_ids: Sequence[uuid.UUID]
+    ) -> dict[uuid.UUID, PlanStatus]:
+        """The status of each incident's newest plan. Incidents without a plan are left out."""
+        rows = await self.s.execute(
+            select(RecoveryPlanRecord.incident_id, RecoveryPlanRecord.status)
+            .where(RecoveryPlanRecord.incident_id.in_(incident_ids))
+            .order_by(RecoveryPlanRecord.version)
+        )
+        # Oldest first, so the newest version of each incident is the one that stays.
+        return {incident_id: status for incident_id, status in rows.all()}
 
     async def executions(self, incident_id: uuid.UUID) -> list[RemediationExecution]:
         return list(

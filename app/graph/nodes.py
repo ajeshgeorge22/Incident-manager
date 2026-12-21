@@ -43,7 +43,7 @@ from app.knowledge.base import KnowledgeBase, symptom_signature
 from app.llm.base import LLMProvider
 from app.observability.metrics import METRICS
 from app.observability.tracing import ObservationType, mark_error, span
-from app.policy.impact import estimate_impact_start
+from app.policy.impact import estimate_impact_start, measured_impact
 from app.repositories import (
     ApprovalRepository,
     AuditRepository,
@@ -470,11 +470,23 @@ class WorkflowNodes:
             )
             runbooks = await self.d.knowledge.runbooks(query, service=incident.affected_service)
         analysis = self.analyst.analyze(incident.incident_id, bundle)
+        own_metrics = {
+            m.evidence_id
+            for m in bundle.metrics
+            if m.labels.get("service", incident.affected_service) == incident.affected_service
+        }
         now = self.d.clock()
         actor = f"agent:{self.analyst.name}"
         async with self._tx() as session:
             await self._move(session, incident.incident_id, IncidentStatus.INVESTIGATING, actor)
             await self._record_impact_start(session, incident.incident_id, analysis, actor, now)
+            impact = measured_impact(
+                incident.affected_service,
+                [a for a in analysis.metric_anomalies if own_metrics & set(a.evidence_ids)],
+            )
+            if impact is not None:
+                row = await IncidentRepository(session).get_required(incident.incident_id)
+                row.business_impact = impact
             await FindingRepository(session).upsert(
                 incident_id=incident.incident_id,
                 finding_type="log_analysis",

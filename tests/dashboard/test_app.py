@@ -60,6 +60,25 @@ def test_incident_list_opens(api: FakeApi) -> None:
     assert "1 incidents, page 1 of 1" in [c.value for c in at.caption]
 
 
+def approvals(at: AppTest) -> list[str]:
+    return list(at.dataframe[0].value["Approval"])
+
+
+def test_the_overview_says_who_can_approve_what_is_waiting(api: FakeApi) -> None:
+    assert approvals(open_app("alice")) == ["👉 Click here to approve"]
+    assert approvals(open_app("bob")) == ["✋ Waiting for approval"]
+    api.decision, api.status = "APPROVED", "CLOSED"
+    assert approvals(open_app("alice")) == ["✅ Approved"]
+
+
+def test_the_workflow_tab_follows_the_summary_and_names_the_current_step(api: FakeApi) -> None:
+    at = open_app("victor", ID)
+    assert [t.label for t in at.tabs][:2] == ["Summary", "Workflow"]
+    shown = texts(at)
+    assert "**Started:** Alert received" in shown
+    assert "**Current step:** Waiting for approval" in shown
+
+
 # --- the approval gate ---------------------------------------------------------------------------
 
 

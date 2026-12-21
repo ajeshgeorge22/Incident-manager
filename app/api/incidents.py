@@ -68,7 +68,7 @@ def _secs(later: datetime | None, earlier: datetime | None) -> float | None:
     return round((later - earlier).total_seconds(), 1) if later and earlier else None
 
 
-def _summary(incident: Incident, service: str) -> IncidentSummary:
+def _summary(incident: Incident, service: str, approval: PlanStatus | None) -> IncidentSummary:
     return IncidentSummary(
         id=incident.id,
         title=incident.title,
@@ -85,6 +85,7 @@ def _summary(incident: Incident, service: str) -> IncidentSummary:
         resolved_at=incident.resolved_at,
         closed_at=incident.closed_at,
         updated_at=incident.updated_at,
+        approval_status=approval,
     )
 
 
@@ -163,7 +164,9 @@ async def list_incidents(
     flt = IncidentFilter(status_ or (), severity or (), service, open_only)
     async with services.sessions() as session:
         rows, total = await IncidentQueries(session).search(flt, limit=limit, offset=offset)
-    return Page(items=[_summary(i, s) for i, s in rows], total=total, limit=limit, offset=offset)
+        approvals = await IncidentQueries(session).approval_statuses([i.id for i, _ in rows])
+    items = [_summary(i, s, approvals.get(i.id)) for i, s in rows]
+    return Page(items=items, total=total, limit=limit, offset=offset)
 
 
 @router.get("/metrics/summary", response_model=SummaryMetrics)
@@ -176,9 +179,11 @@ async def summary_metrics(services: Services, _: Reader) -> SummaryMetrics:
 @router.get("/{incident_id}", response_model=IncidentDetail)
 async def get_incident(services: Services, _: Reader, incident_id: IncidentId) -> IncidentDetail:
     incident, service = await _require(services, incident_id)
+    async with services.sessions() as session:
+        approvals = await IncidentQueries(session).approval_statuses([incident_id])
     start = incident.started_at or incident.detected_at
     return IncidentDetail(
-        **_summary(incident, service).model_dump(),
+        **_summary(incident, service, approvals.get(incident_id)).model_dump(),
         description=incident.description,
         business_impact=incident.business_impact,
         escalation_reason=incident.escalation_reason,

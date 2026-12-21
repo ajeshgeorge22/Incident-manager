@@ -82,6 +82,8 @@ class IncidentSummary(ApiModel):
     resolved_at: datetime | None
     closed_at: datetime | None
     updated_at: datetime
+    #: Where the newest recovery plan stands; ``None`` while no plan has been proposed.
+    approval_status: PlanStatus | None
 
 
 class IncidentDetail(IncidentSummary):

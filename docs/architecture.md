@@ -519,7 +519,9 @@ flowchart LR
 |---|---|
 | Overview | Totals, open, waiting and escalated incidents; MTTD, MTTA, MTTR; recovery success rate; incidents by severity; human decisions; start a scenario |
 | Incidents | List with status, severity and service filters |
-| Incident: Summary | Facts, timeline, manual close for escalated or resolved incidents |
+| Both lists | The **Approval** column: where the newest plan stands. Clicking it opens the recovery plan; for a waiting plan an approver sees *Click here to approve* |
+| Incident: Summary | Facts, measured impact, timeline, manual close for escalated or resolved incidents |
+| Incident: Workflow | The recorded path as a graph: where it started, the current step, repeats, rejection, rollback and escalation; time spent in each step |
 | Incident: AI investigation | Likely cause, confidence, evidence for and against, all hypotheses, metric anomalies, log patterns, similar past incidents, retrieved log lines |
 | Incident: Recovery plan | Actions with risk, expected outcome, side effects and rollback; approve, reject or request changes; earlier versions |
 | Incident: Execution | Tool runs with output and attempts, recovery checks |

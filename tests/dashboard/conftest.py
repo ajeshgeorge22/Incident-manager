@@ -12,6 +12,7 @@ from uuid import UUID
 
 import httpx
 import pytest
+from pydantic import TypeAdapter
 from streamlit.testing.v1 import AppTest
 
 from app.schemas import api as contract
@@ -57,6 +58,7 @@ class FakeApi:
             "resolved_at": None,
             "closed_at": None,
             "updated_at": NOW,
+            "approval_status": self.decision or "AWAITING_APPROVAL",
         }
 
     def plan_view(self) -> dict[str, Any]:
@@ -136,6 +138,18 @@ class FakeApi:
                 {"items": [self.summary_row()], "total": 1, "limit": 25, "offset": 0},
             ),
             f"/incidents/{ID}": (contract.IncidentDetail, detail),
+            f"/incidents/{ID}/timeline": (
+                TypeAdapter(list[contract.TimelineEntry]),
+                [
+                    {
+                        "occurred_at": NOW,
+                        "event_type": "status_changed",
+                        "source": "system",
+                        "summary": EVIL,
+                        "payload": {"from": "DETECTED", "to": self.status, "reason": EVIL},
+                    }
+                ],
+            ),
             f"/incidents/{ID}/investigation": (contract.InvestigationView, investigation),
             f"/incidents/{ID}/recovery-plan": (
                 contract.RecoveryPlanResponse,
@@ -156,7 +170,8 @@ class FakeApi:
         }
         if path in reads:
             model, body = reads[path]
-            return model.model_validate, body
+            validate = getattr(model, "model_validate", None) or model.validate_python
+            return validate, body
         return lambda x: x, {"/simulator/scenarios": ["db_connection_exhaustion"]}.get(path, [])
 
     def __call__(self, request: httpx.Request) -> httpx.Response:

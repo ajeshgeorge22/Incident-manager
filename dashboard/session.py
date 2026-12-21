@@ -81,11 +81,18 @@ def selected_incident() -> UUID | None:
         return None
 
 
-def open_incident(incident_id: str) -> None:
+def open_incident(incident_id: str, tab: str = "Summary") -> None:
+    st.session_state["incident-tab"] = tab
     st.query_params["incident"] = incident_id
 
 
+def opening_tab() -> str:
+    """The tab an incident opens on: the plan if the operator came to decide on it."""
+    return str(st.session_state.get("incident-tab", "Summary"))
+
+
 def close_incident() -> None:
+    st.session_state.pop("incident-tab", None)
     st.query_params.clear()
 
 

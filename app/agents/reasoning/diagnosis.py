@@ -13,7 +13,7 @@ import json
 
 from pydantic import BaseModel, Field
 
-from app.agents.log_analysis import EvidenceBundle
+from app.agents.log_analysis import EvidenceBundle, current_episode
 from app.agents.reasoning.common import GroundingError, LLMCallRecord, consult, evidence_records
 from app.core.enums import EvidenceKind, HypothesisStatus, IncidentCategory
 from app.llm.base import LLMProvider, LLMRequest
@@ -130,8 +130,10 @@ class DiagnosisReasoner:
         runbooks: list[RunbookReference],
         rules: Diagnosis,
     ) -> tuple[Diagnosis, LLMCallRecord]:
-        records = evidence_records(bundle, runbooks)
-        flagged = flagged_ids(records)
+        current = current_episode(bundle, analysis.metric_anomalies)
+        records = evidence_records(current, runbooks)
+        # Not citable: instruction-like text, and problems from before this incident began.
+        flagged = flagged_ids(records) | (set(bundle.evidence_ids()) - set(current.evidence_ids()))
         retrieved = set(analysis.evidence_index) | {r.evidence_id for r in runbooks}
         observational = {e for e in retrieved if evidence_kind(e) in OBSERVATIONAL} - flagged
 
