@@ -375,4 +375,8 @@ docs/            demo.md, architecture.md, security.md, evaluation.md, images/
 
 ## License
 
-To be decided.
+Copyright (c) 2026 ajeshgeorge. All rights reserved.
+
+This code is published for viewing only. It may not be used, copied, modified, distributed or sold
+without written permission from the author, except as GitHub's Terms of Service allow. Third-party
+packages and container images keep their own licenses.
