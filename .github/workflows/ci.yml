@@ -1,0 +1,134 @@
+# Runs offline: the fake LLM provider, no API keys, no repository secrets.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SENTINEL_LLM_PROVIDER: fake
+  UV_FROZEN: "1"
+
+jobs:
+  checks:
+    name: Lint and types
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+      - run: uv sync
+      - run: uv run ruff check --output-format=github .
+      - run: uv run ruff format --check .
+      - run: uv run mypy app simulator dashboard evaluation scripts tests
+      - name: The lock file and exported requirements match pyproject.toml
+        run: |
+          UV_FROZEN=0 uv lock --check
+          uv export --frozen --no-default-groups --no-hashes --no-emit-project -o requirements.txt -q
+          uv export --frozen --no-hashes --no-emit-project -o requirements-dev.txt -q
+          git diff --exit-code -- requirements.txt requirements-dev.txt
+
+  tests:
+    name: Tests (${{ matrix.suite }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {suite: unit, paths: tests/unit tests/dashboard}
+          - {suite: workflows, paths: tests/workflows tests/integration tests/evaluation}
+          - {suite: api, paths: tests/api}
+    services: &services
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: sentinel
+          POSTGRES_PASSWORD: sentinel
+          POSTGRES_DB: sentinel
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U sentinel" --health-interval 5s --health-timeout 3s
+          --health-retries 20
+      redis:
+        image: redis:7.4-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s
+          --health-retries 20
+    env:
+      # A test that cannot reach its database fails here; on a laptop it is skipped.
+      SENTINEL_TEST_REQUIRE_SERVICES: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+      - run: uv sync
+      - run: uv run pytest ${{ matrix.paths }}
+
+  evaluation:
+    name: Agent evaluation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services: *services
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+      - run: uv sync
+      - name: Every scenario under every condition; fails if a target is missed
+        run: uv run python -m evaluation
+      - name: Show the report on the run's summary page
+        if: always()
+        run: cat evaluation/reports/latest.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: evaluation-report
+          path: evaluation/reports/
+
+  docker:
+    name: Docker stack
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      SENTINEL_DEV_SEED_PASSWORD: sentinel-local-demo
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+      - name: Every compose profile is valid
+        run: |
+          docker compose config -q
+          docker compose --env-file deploy/live.env config -q
+          docker compose --env-file deploy/live.env --env-file deploy/langfuse.env config -q
+      - run: docker compose build
+      - run: docker compose up -d --wait api worker dashboard
+      - run: uv sync
+      - name: All scenarios through the running API and worker
+        run: uv run python scripts/smoke.py
+      - name: Container logs
+        if: failure()
+        run: docker compose ps -a && docker compose logs --tail 200

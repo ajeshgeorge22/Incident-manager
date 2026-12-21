@@ -5,6 +5,7 @@ import os
 import sys
 from collections.abc import Callable
 from datetime import UTC, datetime
+from typing import NoReturn
 
 import pytest
 
@@ -13,6 +14,13 @@ os.environ.setdefault("SENTINEL_ENV", "test")
 os.environ.setdefault("SENTINEL_LLM_PROVIDER", "fake")
 
 T0 = datetime(2026, 12, 1, 14, 0, tzinfo=UTC)
+
+
+def service_missing(reason: str) -> NoReturn:
+    """Skip a test whose database or Redis is not running; in CI that is a failure instead."""
+    if os.environ.get("SENTINEL_TEST_REQUIRE_SERVICES"):
+        pytest.fail(reason)
+    pytest.skip(reason)
 
 
 if sys.platform == "win32":

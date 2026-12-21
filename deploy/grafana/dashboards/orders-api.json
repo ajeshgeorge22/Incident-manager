@@ -282,7 +282,9 @@
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
-          }
+          },
+          "instant": true,
+          "range": false
         }
       ],
       "fieldConfig": {
@@ -297,7 +299,8 @@
             "lastNotNull"
           ]
         },
-        "colorMode": "value"
+        "colorMode": "value",
+        "textMode": "name"
       }
     },
     {

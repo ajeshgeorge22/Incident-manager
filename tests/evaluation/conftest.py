@@ -12,6 +12,7 @@ from app.config import Settings
 from evaluation.conditions import Condition
 from evaluation.runner import CaseRecord, run_all
 from evaluation.world import Databases
+from tests.conftest import service_missing
 from tests.integration.conftest import ADMIN_URL
 
 # One case per interesting path; the full matrix is `python -m evaluation`.
@@ -35,4 +36,4 @@ def records() -> list[CaseRecord]:
     try:
         return asyncio.run(_run(), loop_factory=factory)
     except OperationalError as exc:
-        pytest.skip(f"PostgreSQL not reachable ({type(exc).__name__})")
+        service_missing(f"PostgreSQL not reachable ({type(exc).__name__})")

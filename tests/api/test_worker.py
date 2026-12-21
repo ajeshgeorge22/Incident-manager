@@ -23,7 +23,7 @@ from app.security.principal import Principal
 from app.services.dispatch import ArqDispatcher
 from simulator.harness import SimClock
 from tests.api.conftest import api_settings
-from tests.conftest import T0
+from tests.conftest import T0, service_missing
 
 pytestmark = pytest.mark.integration
 
@@ -36,7 +36,9 @@ async def redis_url() -> AsyncIterator[str]:
     try:
         await client.ping()
     except Exception as exc:
-        pytest.skip(f"Redis not reachable ({type(exc).__name__}); run: docker compose up -d redis")
+        service_missing(
+            f"Redis not reachable ({type(exc).__name__}); run: docker compose up -d redis"
+        )
     finally:
         await client.aclose()
     yield REDIS_URL

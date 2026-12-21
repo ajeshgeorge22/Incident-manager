@@ -88,11 +88,12 @@ class IncidentDetectionAgent:
         severity = assign_severity(alert, category, service_tier)
         summary = alert.annotations.get("summary") or alert.alert_name
         description = alert.annotations.get("description") or summary
+        title = summary if summary.startswith(alert.service) else f"{alert.service}: {summary}"
         incident = Incident(
             incident_id=incident_id,
             fingerprint=self.fingerprint(alert, category),
             detected_at=detected_at,
-            title=f"{alert.service}: {summary}"[:300],
+            title=title[:300],
             affected_service=alert.service,
             environment=alert.environment,
             severity=severity,

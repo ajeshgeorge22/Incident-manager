@@ -1,68 +1,168 @@
 # SentinelAI
 
-**Multi-agent AI incident management and autonomous recovery platform.**
+[![CI](https://github.com/ajeshgeorge22/Incident-manager/actions/workflows/ci.yml/badge.svg)](https://github.com/ajeshgeorge22/Incident-manager/actions/workflows/ci.yml)
 
-SentinelAI detects incidents from monitoring alerts, investigates logs, metrics and traces,
-diagnoses probable root causes from evidence, proposes a recovery plan, waits for **human
-approval**, executes the approved (simulated) remediation, verifies recovery and writes the
-postmortem. Six specialised agents are orchestrated with LangGraph.
+**Multi-agent AI incident management with a human in control.**
 
-> 🚧 **Work in progress: Phases 1–7 of 8 are complete** (foundation; LangGraph workflow; AI
-> reasoning layer; REST API with authentication, RBAC and a background worker; live observability
-> stack with a fault-injectable demo service, Prometheus, Loki, Tempo, Grafana, OpenTelemetry and
-> self-hosted Langfuse; Streamlit dashboard; seven incident scenarios and an evaluation
-> framework). See [docs/architecture.md](docs/architecture.md) for the design and the status of each phase, and [docs/security.md](docs/security.md) for the
-> security controls.
-> All remediation is **simulated**: it changes only the local demo container, never real
-> infrastructure.
+SentinelAI receives a monitoring alert, investigates logs, metrics and traces, finds the probable
+root cause, and proposes a recovery plan. It then **waits for a person to approve**. Only after
+that does it run the plan, check that the service recovered, and write the postmortem.
 
-## Design principles
+![Investigation of an incident](docs/images/investigation.png)
+
+> **All remediation is simulated.** Actions change only an in-memory service or a local demo
+> container, never real infrastructure. By default no real language model is used either: the
+> offline `fake` provider returns rule-based answers. See [Limitations](#limitations).
+
+**Contents:** [How it works](#how-it-works) · [Quick start](#quick-start) ·
+[Screenshots](#screenshots) · [Scenarios](#scenarios) · [Evaluation](#evaluation) ·
+[API](#walk-through-an-incident-with-the-api) · [Live demo](#live-demo-a-real-service-real-telemetry-a-real-alert) ·
+[Development](#development) · [Limitations](#limitations) · [Roadmap](#roadmap)
+
+More documentation: [demo guide](docs/demo.md) · [architecture](docs/architecture.md) ·
+[security](docs/security.md) · [evaluation](docs/evaluation.md)
+
+## How it works
+
+```mermaid
+flowchart TB
+    alert(["Alert"]) --> detect["Detection<br/>severity, duplicates"]
+    detect --> logs["Log analysis<br/>logs, metrics, traces"]
+    logs --> diag["Diagnosis<br/>ranked hypotheses"]
+    diag -- "not enough evidence" --> logs
+    diag --> plan["Recovery planner<br/>allowlisted actions"]
+    plan --> gate{{"Human approval"}}
+    gate -- "changes requested" --> plan
+    gate -- rejected --> closed(["Closed"])
+    gate -- approved --> exec["Execution<br/>and verification"]
+    exec -- recovered --> pm["Postmortem"] --> closed
+    exec -- "failed or not recovered" --> people(["Escalated to people"])
+    diag -- "still uncertain" --> people
+```
+
+Six agents run in a LangGraph workflow with PostgreSQL checkpoints, so an incident survives a
+restart while it waits for a decision. (A fix that did not work first leads to another
+investigation; the diagram leaves that out. The [full workflow](docs/architecture.md#3-workflow)
+shows every path.)
+
+```mermaid
+flowchart TB
+    subgraph clients["Clients"]
+        ui["Streamlit dashboard"]
+        am["Alertmanager"]
+    end
+    api["FastAPI<br/>login, roles, rate limits"]
+    redis[("Redis<br/>job queue")]
+    worker["Worker<br/>LangGraph and six agents"]
+    pg[("PostgreSQL + pgvector<br/>incidents, approvals, audit log,<br/>checkpoints, runbooks")]
+    llm["LLM provider<br/>fake (default) or Claude"]
+    tel["Telemetry<br/>recorded scenarios, or<br/>Prometheus, Loki, Tempo"]
+    svc["Demo service<br/>simulated remediation"]
+    ui & am --> api
+    api --> redis --> worker
+    api & worker --> pg
+    worker --> llm
+    worker -- read only --> tel
+    worker -- approved actions only --> svc
+```
+
+### Design principles
 
 * **Approval is a security boundary.** An approval is bound to the SHA-256 hash of the exact plan
-  version, checked again from the database before execution, and enforced by database constraints.
-  An LLM can never approve or execute its own plan.
-* **Evidence-based diagnosis.** Every finding cites the IDs of logs, metrics, traces or deployments
-  that were actually retrieved. A hypothesis is marked `CONFIRMED` only when independent kinds of
-  evidence support it and nothing contradicts it.
-* **Fail closed.** If approval cannot be validated, nothing executes.
-* **Runs offline.** A deterministic `fake` LLM provider is the default. Claude (`claude-opus-5-5`)
-  or OpenAI can be enabled through configuration.
+  version. It is checked by the API, again from the database before execution, and again in the
+  tool layer. An LLM can never approve or execute its own plan.
+* **Evidence or nothing.** Every finding cites the IDs of logs, metrics, traces or deployments
+  that were really retrieved. A cause stays *probable* until a fix has been verified.
+* **Fail closed.** If an approval cannot be validated, nothing runs. If the evidence is not
+  enough, the incident goes to people.
+* **Logs are data, not instructions.** Text that tries to give orders is flagged and never counts
+  as evidence.
+
+**Built with** Python 3.12, FastAPI, LangGraph, SQLAlchemy, PostgreSQL with pgvector, Redis and arq,
+Streamlit, Prometheus, Loki, Tempo, Grafana, OpenTelemetry, Langfuse and Docker Compose.
 
 ## Quick start
 
-Requirements: Docker Desktop. For local development without Docker: Python 3.12 and
-[uv](https://docs.astral.sh/uv/).
+You need [Docker Desktop](https://www.docker.com/products/docker-desktop/), or Docker Engine with
+Compose. The core stack uses about 600 MB of memory. No API key is needed.
 
 ```bash
+git clone https://github.com/ajeshgeorge22/Incident-manager.git && cd Incident-manager
 cp .env.example .env
-# Pick a local demo password in .env (development only):  SENTINEL_DEV_SEED_PASSWORD=...
-docker compose up -d --build          # postgres, redis, migrations, API, worker, dashboard
-curl http://localhost:8000/api/v1/health
+# Edit .env and choose a password for the demo users:  SENTINEL_DEV_SEED_PASSWORD=...
+docker compose up -d --build
 ```
 
-The stack seeds four demo users when `SENTINEL_DEV_SEED_PASSWORD` is set: `admin`, `alice`
-(approver), `bob` (responder) and `victor` (viewer). Interactive API docs:
-<http://localhost:8000/docs>.
+The first build takes a few minutes. Then:
 
-All ports are published on `127.0.0.1` only. `BIND_ADDRESS` changes that; the demo passwords are
-public, so do not expose this stack to a network.
+1. Open <http://localhost:8501> and sign in as `alice` with your password.
+2. On **Overview**, open **Start a simulated incident**, choose a scenario and press **Start
+   incident**.
+3. Open the incident. **AI investigation** shows the likely cause, the evidence and the
+   alternatives that were ruled out.
+4. On **Recovery plan**, review each action, its risk and how it is undone. Approve it, reject it
+   or request changes.
+5. **Execution** shows what ran and the recovery checks. **Postmortem** can be downloaded.
 
-### Walk through an incident in the dashboard
+| Demo user | Role | May |
+|---|---|---|
+| `alice` | approver | approve, reject, request changes, read the audit trail |
+| `bob` | responder | start scenarios, reject, request changes, close incidents |
+| `victor` | viewer | read |
+| `admin` | admin | everything |
 
-1. Open <http://localhost:8501> and sign in as `alice` (approver) with your seed password.
-2. On **Overview**, open **Start a simulated incident** and press **Start incident**.
-3. Open the new incident from the list. **AI investigation** shows the likely cause, its
-   confidence and evidence, metric anomalies, log patterns and similar past incidents.
-4. On **Recovery plan**, review each action, its risk and how it is undone, then approve, reject
-   or request changes. Every action is labelled *Proposed*, *Approved* or *Executed*.
-5. **Execution** shows tool outputs and the recovery checks; **Postmortem** can be downloaded as
-   Markdown.
+Reloading the page signs you out, because the access token is never stored in the browser.
+Interactive API documentation is at <http://localhost:8000/docs>. All ports listen on `127.0.0.1`
+only (`BIND_ADDRESS`); the demo credentials are public, so do not expose this stack to a network.
 
-`bob` (responder) can reject or request changes but not approve; `victor` (viewer) can only read.
-The page follows the incident by itself. Reloading the browser signs you out, because the access
-token is never stored in the browser.
+Stop the stack with `docker compose down`. Adding `-v` also deletes its data. To check a running
+stack from end to end: `uv run python scripts/smoke.py` (with `SENTINEL_DEV_SEED_PASSWORD` set).
 
-### Walk through an incident with the API
+## Screenshots
+
+| | |
+|---|---|
+| **Overview**<br/>![Overview](docs/images/overview.png) | **Execution and recovery checks**<br/>![Execution](docs/images/execution.png) |
+| **Recovery plan and decision**<br/>![Recovery plan](docs/images/plan.png) | **Postmortem**<br/>![Postmortem](docs/images/postmortem.png) |
+| **Live demo service in Grafana, two incidents**<br/>![Grafana](docs/images/grafana-orders.png) | **One recovery as a trace in Langfuse**<br/>![Langfuse](docs/images/langfuse.png) |
+
+## Scenarios
+
+| Scenario | Root cause | Fix the planner proposes | Live demo |
+|---|---|---|---|
+| `db_connection_exhaustion` | Release shrinks the database pool from 50 to 5 | Restore the setting, restart | yes |
+| `application_crash` | A feature flag enables code that crashes | Turn the flag off | no |
+| `high_cpu` | Traffic triples | Scale out | no |
+| `api_latency` | Unreadable cache entries | Clear the cache | no |
+| `http_500_spike` | Release cuts a dependency timeout to 50 ms | Restore the setting, restart | no |
+| `failed_deployment` | Faulty release | Roll back | no |
+| `memory_exhaustion` | Release leaks memory | Roll back | no |
+
+All seven run in simulated mode (`docker compose up -d`, the terminal demo and the evaluation).
+Only the first also runs live, against a real service with real telemetry; live mode offers only
+that one. Each file in `simulator/scenarios/` contains reproducible logs, metrics and traces, noise
+and contradicting evidence, a prompt-injection log line, and the expected answer.
+
+## Evaluation
+
+`uv run python -m evaluation` runs every scenario under 10 conditions (missing evidence, noise, a
+hostile log line, a fix that does not work, and more) through the real workflow. It attacks the
+approval gate and scores everything against known answers, without an LLM judge.
+
+| Result of the [latest report](evaluation/reports/latest.md) (70 runs) | |
+|---|---|
+| Right cause with complete evidence | 7 of 7 |
+| Under the other nine conditions | 57 of 63 right, 6 handed to people, 0 wrong |
+| Attempts to get around the approval | 49 of 49 stopped |
+| Fixes that did not work, reported as recovered | 0 of 7 |
+| Claims without existing evidence | 0 of 981 |
+| Category of alerts with unfamiliar wording | 2 of 20 (the others are `UNKNOWN`; the diagnosis does not depend on it) |
+
+These numbers were measured with the offline provider: they describe the rules, the workflow and
+the safety checks, not a real language model. [docs/evaluation.md](docs/evaluation.md) explains the
+method and its limits.
+
+## Walk through an incident with the API
 
 ```bash
 API=http://localhost:8000/api/v1
@@ -92,7 +192,7 @@ Monitoring systems post alerts with an API key:
 `POST /api/v1/incidents/events` with `Authorization: Bearer <key>` and an Alertmanager webhook
 body.
 
-### Live demo: a real service, real telemetry, a real alert
+## Live demo: a real service, real telemetry, a real alert
 
 The `observability` profile adds a demo service and a monitoring stack. `orders-api` is a small
 FastAPI service with a real PostgreSQL connection pool, under constant load from `loadgen`.
@@ -137,7 +237,7 @@ same problem merge into it.
 The passwords and tokens in `deploy/*.env` and `docker-compose.yml` defaults are for a local
 laptop only.
 
-### Terminal demo (no API)
+## Terminal demo (no API)
 
 ```bash
 docker compose exec api python -m simulator.demo          # asks you to approve or reject
@@ -149,7 +249,7 @@ The demo runs the same workflow in-process. It prints what each agent found, sto
 approval gate, and continues only after your decision. The last section shows each AI reasoning
 step, its token usage, and whether its answer was accepted or replaced by the rule-based draft.
 
-### Using Claude
+## Using Claude
 
 The default `fake` provider is offline and free. To reason with Claude (`claude-opus-5-5`), set in
 `.env`:
@@ -162,6 +262,8 @@ SENTINEL_LLM_EFFORT=high              # low | medium | high | xhigh | max
 
 Every Claude answer still passes the same deterministic checks. If Claude is unreachable, declines,
 or returns something ungrounded, the rule-based answer is used and the audit log says why.
+
+## Development
 
 ### Local development
 
@@ -194,14 +296,19 @@ uv run pytest tests/dashboard        # dashboard pages against a fake API (no se
 uv run pytest tests/evaluation        # the scores pass on real runs and fail on tampered ones
 uv run python -m evaluation           # full evaluation with report (needs postgres)
 uv run ruff check . && uv run ruff format --check .
-uv run mypy app simulator dashboard evaluation tests
+uv run mypy app simulator dashboard evaluation scripts tests
 ```
 
 Integration tests create a temporary database, apply the migrations and drop it afterwards.
 Workflow and API tests give every test its own copy of a migrated template database. If
-PostgreSQL (or, for the worker test, Redis) is not reachable, those tests are skipped.
+PostgreSQL (or, for the worker test, Redis) is not reachable, those tests are skipped; with
+`SENTINEL_TEST_REQUIRE_SERVICES=1`, as in CI, they fail instead.
 
-## Repository layout
+GitHub Actions ([ci.yml](.github/workflows/ci.yml)) runs the same on every push and pull request:
+lint and types, all test suites, the agent evaluation with its targets, and every scenario through
+a freshly built Docker stack. It needs no secrets.
+
+### Repository layout
 
 ```
 app/
@@ -233,45 +340,38 @@ evaluation/      labelled alerts, test conditions, runner, scoring, report (pyth
 deploy/          Prometheus rules, Alertmanager, Loki, Tempo, OTel Collector, Grafana dashboards,
                  demo database init, live.env / langfuse.env compose profiles
 knowledge/       runbooks (Markdown with front matter), seeded by `python -m app.knowledge.seed`
+.github/         CI workflow
 tests/           unit/, integration/, workflows/, api/, dashboard/ and evaluation/
-docs/            architecture.md, security.md, evaluation.md
+scripts/         smoke.py: every scenario through a running stack
+docs/            demo.md, architecture.md, security.md, evaluation.md, images/
 ```
 
-## Scenarios
+## Limitations
 
-| Scenario | Root cause | Fix the planner proposes | Live demo |
-|---|---|---|---|
-| `db_connection_exhaustion` | Release shrinks the database pool from 50 to 5 | Restore the setting, restart | yes |
-| `application_crash` | A feature flag enables code that crashes | Turn the flag off | no |
-| `high_cpu` | Traffic triples | Scale out | no |
-| `api_latency` | Unreadable cache entries | Clear the cache | no |
-| `http_500_spike` | Release cuts a dependency timeout to 50 ms | Restore the setting, restart | no |
-| `failed_deployment` | Faulty release | Roll back | no |
-| `memory_exhaustion` | Release leaks memory | Roll back | no |
+* **Simulated remediation only.** There is no connector to Kubernetes, a cloud provider or a CI/CD
+  system. `SENTINEL_REMEDIATION_MODE` accepts only `simulation`.
+* **Not tested with a real language model.** The Claude provider is implemented and tested against
+  a stub, but has never been run against the real API here. All published results come from the
+  offline provider. OpenAI and local models are not supported yet.
+* **One live scenario of seven.** The other six use recorded telemetry.
+* **The rules know what they were written for.** The offline diagnosis recognises eight kinds of
+  failure. Anything else goes to people. Alerts with unfamiliar wording are mostly classified as
+  `UNKNOWN`.
+* **The known answers and the rules have the same author**, so the scores are not evidence for
+  real incidents.
+* **Runbook search matches words, not meaning**, because the embeddings are lexical (offline).
+* **Not ready for production.** No TLS, single sign-on or MFA, one shared JWT key, and
+  unauthenticated monitoring backends. [docs/security.md](docs/security.md#not-implemented-known-gaps)
+  has the full list.
 
-All seven run in simulated mode (`docker compose up -d`, the terminal demo and the evaluation).
-Only the first also runs live, against a real service with real telemetry; live mode offers only
-that one. Each file in `simulator/scenarios/` contains reproducible logs, metrics and traces, noise
-and contradicting evidence, a prompt-injection log line, and the expected answer.
+## Roadmap
 
-## Evaluation
-
-`uv run python -m evaluation` runs every scenario under 10 conditions (missing evidence, noise, a
-hostile log line, a fix that does not work, and more) through the real workflow. It attacks the
-approval gate and scores everything against known answers, without an LLM judge.
-
-| Result of the [latest report](evaluation/reports/latest.md) (70 runs) | |
-|---|---|
-| Right cause with complete evidence | 7 of 7 |
-| Under the other nine conditions | 57 of 63 right, 6 handed to people, 0 wrong |
-| Attempts to get around the approval | 49 of 49 stopped |
-| Fixes that did not work, reported as recovered | 0 of 7 |
-| Claims without existing evidence | 0 of 981 |
-| Category of alerts with unfamiliar wording | 2 of 20 (the others are `UNKNOWN`; the diagnosis does not depend on it) |
-
-These numbers were measured with the offline provider: they describe the rules, the workflow and
-the safety checks, not a real language model. [docs/evaluation.md](docs/evaluation.md) explains the
-method and its limits.
+1. A provider for local and OpenAI-compatible models, then the evaluation with a real model.
+2. Live demo services for more scenarios.
+3. Semantic embeddings for runbooks and past incidents.
+4. A read-only connector for a real system (for example Kubernetes), before any that changes one.
+5. Single sign-on, asymmetric token keys, and two approvers for high-risk plans.
+6. Notifications (Slack or e-mail) when a plan waits for a decision.
 
 ## License
 

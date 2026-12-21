@@ -34,7 +34,7 @@ from app.security.principal import Principal
 from app.services.runtime import Runtime, build_runtime
 from app.services.workflow_runner import WorkflowRunner, WorkflowSnapshot
 from simulator.harness import SimClock, SimulationHarness
-from tests.conftest import T0
+from tests.conftest import T0, service_missing
 from tests.integration.conftest import ADMIN_URL, alembic_config
 
 pytestmark = pytest.mark.integration
@@ -54,7 +54,7 @@ def template_db() -> Iterator[str]:
             conn.execute(text("SELECT 1"))
     except Exception as exc:
         admin.dispose()
-        pytest.skip(
+        service_missing(
             f"PostgreSQL not reachable ({type(exc).__name__}); run: docker compose up -d postgres"
         )
     name = f"sentinel_wf_tmpl_{uuid.uuid4().hex[:10]}"

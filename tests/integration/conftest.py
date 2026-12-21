@@ -13,6 +13,8 @@ from alembic.config import Config
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.engine import make_url
 
+from tests.conftest import service_missing
+
 ROOT = Path(__file__).resolve().parents[2]
 ADMIN_URL = os.environ.get(
     "SENTINEL_TEST_DATABASE_URL", "postgresql+psycopg://sentinel:sentinel@127.0.0.1:5432/sentinel"
@@ -36,7 +38,7 @@ def database_url() -> Iterator[str]:
             conn.execute(text("SELECT 1"))
     except Exception as exc:
         admin.dispose()
-        pytest.skip(
+        service_missing(
             f"PostgreSQL not reachable ({type(exc).__name__}); run: docker compose up -d postgres"
         )
 

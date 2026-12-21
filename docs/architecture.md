@@ -5,9 +5,8 @@ human approval → execute → verify → postmortem**. Six specialised agents a
 LangGraph `StateGraph`. The approval step is a hard security boundary, enforced in three
 independent layers.
 
-> **Status.** This document describes the target architecture. Section 9 marks which parts are
-> implemented. Everything that touches infrastructure is **simulated** in the initial
-> implementation.
+> **Status.** Everything described here is implemented, unless it is marked otherwise. Everything
+> that touches infrastructure is **simulated** (section 8).
 
 ---
 
@@ -56,14 +55,14 @@ Dependencies point downward only. LangGraph orchestrates; it does not contain bu
 flowchart TB
     api["api/ — HTTP, auth, request validation"]
     services["services/ — use cases, transactions"]
-    graph["graph/ — StateGraph, thin nodes, routing (pure functions)"]
+    graphs["graph/ — StateGraph, thin nodes, routing (pure functions)"]
     agents["agents/ — one class per agent: run(input) → validated output"]
     tools["tools/ — log/metric/trace adapters, remediation registry"]
-    llm["llm/ — provider interface: fake · anthropic · openai"]
+    llm["llm/ — provider interface: fake · anthropic"]
     repos["repositories/ — SQLAlchemy data access"]
     core["core/ + schemas/ — enums, state machine, hashing, Pydantic contracts"]
 
-    api --> services --> graph --> agents
+    api --> services --> graphs --> agents
     agents --> tools & llm
     services --> repos
     tools --> repos
@@ -150,7 +149,7 @@ sequenceDiagram
     API->>API: role ∈ {approver, admin}? hash == current plan hash?
     API->>DB: insert approval_record (expires_at, single-use)
     API->>G: enqueue resume(approval_id) on Redis — no decision in the payload
-    G->>G: take the incident's advisory lock; still waiting on this plan version?
+    G->>G: take the incident's advisory lock, still waiting on this plan version?
     G->>DB: load approval by id, re-check hash / expiry / role / unused
     G->>R: execute(action, grant)
     R->>DB: re-verify grant independently, mark consumed, unique idempotency key
@@ -369,6 +368,9 @@ Every non-terminal state, except `ROLLING_BACK` (which can only escalate), can a
 | D29 | Anomaly baselines follow a gradual climb down to its start | A memory leak has no sudden jump; the level two minutes earlier is already part of the problem |
 | D30 | The rule-based diagnosis also ignores log lines and spans that contain instruction-like text | The LLM checks already did; otherwise an attacker's line could steer the fallback |
 | D31 | The evaluation is deterministic and scores against known answers; the holdout alert score is reported, not gated | Reproducible in CI; a target on the holdout would invite tuning the rules to it |
+| D32 | Containers with this project's code run without Linux capabilities and with a read-only file system | They need neither; a compromised process can do less |
+| D33 | Services restart after a crash at most 5 times, never `always` | A laptop demo should not start by itself with Docker, or loop for ever |
+| D34 | In CI, a test whose database is missing fails instead of being skipped | A skipped test looks green |
 
 ## 8. Simulated vs. real
 
@@ -396,7 +398,7 @@ Every non-terminal state, except `ROLLING_BACK` (which can only escalate), can a
 | 5 | Live demo service, Prometheus/Loki/Tempo/Grafana, OpenTelemetry, alerting, self-hosted Langfuse | **Done** |
 | 6 | Streamlit dashboard | **Done** |
 | 7 | Remaining six scenarios (simulated telemetry only), evaluation framework | **Done** |
-| 8 | CI, README, screenshots, final Compose | Planned |
+| 8 | CI, README, demo guide, screenshots, final Compose | **Done** |
 
 ## 10. API and worker (Phase 4)
 
@@ -425,7 +427,7 @@ sequenceDiagram
     API->>Q: enqueue resume_workflow(approval_id) — job id resume:<approval>
     API-->>H: 202 resume_queued
     Q->>W: resume_workflow
-    W->>DB: lock; still waiting on this plan? → resume → execute → verify → postmortem
+    W->>DB: lock, still waiting on this plan? → resume → execute → verify → postmortem
 ```
 
 | Endpoint | Roles |

@@ -98,6 +98,13 @@ escalate the incident to a human.
 * **Trace content.** Spans carry metadata, token counts and cost. Prompt and completion text is exported only with `SENTINEL_OTEL_CAPTURE_CONTENT=true`; it is already redacted, but it can contain log excerpts. The local Langfuse profile turns it on for the demo.
 * **Fixed local credentials.** `deploy/live.env`, `deploy/langfuse.env` and the compose defaults hold fixed passwords and keys (Grafana, Langfuse, MinIO, ClickHouse, the demo admin token, the demo users) for a laptop demo. None of them is valid in production configuration, and all ports are published on `127.0.0.1` unless `BIND_ADDRESS` is changed.
 
+## Containers and CI (Phase 8)
+
+* Containers with this project's code run as a normal user, with all Linux capabilities dropped,
+  `no-new-privileges`, and a read-only file system (only `/tmp` and mounted volumes are writable).
+* The CI workflow has read-only permissions, uses no repository secrets, and pins every action to a
+  commit hash.
+
 ## Dashboard (Phase 6)
 
 * **No privileges of its own.** The dashboard container has no database access, secrets or application code. It calls the REST API with the signed-in user's token, so the API enforces every permission. Hiding a button is a convenience, not the control.

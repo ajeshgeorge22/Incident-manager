@@ -11,9 +11,27 @@
 #   langfuse        self-hosted Langfuse v4 (web, worker, clickhouse, minio, its own pg/redis)
 #
 # Ports are published on this computer only (BIND_ADDRESS=127.0.0.1), because the credentials below
-# are fixed. Every credential below is a LOCAL DEVELOPMENT default. Override them in .env (never commit .env).
+# are fixed. Every credential below is a LOCAL DEVELOPMENT default. Override them in .env (never
+# commit .env).
 
 name: sentinel-ai
+
+# Every service: bounded logs, and a few restarts after a crash. Not "always", so the stack does not
+# start by itself when Docker starts.
+x-service: &service
+  restart: on-failure:5
+  logging:
+    driver: json-file
+    options: {max-size: 10m, max-file: "3"}
+
+# Containers with this project's code: no Linux capabilities, no way to gain any, no writes to the
+# image's files.
+x-hardened: &hardened
+  <<: *service
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
 
 x-app-env: &app-env
   SENTINEL_ENV: ${SENTINEL_ENV:-development}
@@ -76,6 +94,7 @@ x-langfuse-env: &langfuse-env
 services:
   # ------------------------------------------------------------------------------ core
   postgres:
+    <<: *service
     image: pgvector/pgvector:pg17
     # SentinelAI, its checkpointer and the demo database share this server.
     command: ["postgres", "-c", "max_connections=200"]
@@ -94,6 +113,7 @@ services:
       retries: 20
 
   redis:
+    <<: *service
     image: redis:7.4-alpine
     command: ["redis-server", "--appendonly", "yes"]
     ports:
@@ -108,6 +128,7 @@ services:
 
   # One-shot: migrations, runbooks, demo users (development only), Alertmanager's ingest key.
   migrate:
+    <<: *hardened
     build: .
     command:
       - sh
@@ -127,6 +148,7 @@ services:
     restart: "no"
 
   api:
+    <<: *hardened
     build: .
     command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
     environment: *app-env
@@ -145,6 +167,7 @@ services:
 
   # Runs the LangGraph workflows (agents, approval resume, remediation) from the queue.
   worker:
+    <<: *hardened
     build: .
     command: ["arq", "app.worker.WorkerSettings"]
     environment: *app-env
@@ -162,6 +185,7 @@ services:
 
   # The operator's web page. It gets the API's address and nothing else.
   dashboard:
+    <<: *hardened
     build:
       context: .
       target: dashboard
@@ -181,6 +205,7 @@ services:
   # --------------------------------------------------------------------- observability
   # Demo database and least-privilege roles on the shared server (idempotent one-shot).
   demo-db-init:
+    <<: *service
     profiles: [observability]
     image: pgvector/pgvector:pg17
     entrypoint: ["sh", "/init/demo-init.sh"]
@@ -200,6 +225,7 @@ services:
 
   # SIMULATED demo microservice with a real connection pool and real telemetry.
   orders-api:
+    <<: *hardened
     profiles: [observability]
     build: .
     command: ["python", "-m", "simulator.services.orders_api"]
@@ -221,6 +247,7 @@ services:
 
   # SIMULATED customer traffic (open loop).
   loadgen:
+    <<: *hardened
     profiles: [observability]
     build: .
     command: ["python", "-m", "simulator.services.loadgen"]
@@ -232,6 +259,7 @@ services:
         condition: service_healthy
 
   postgres-exporter:
+    <<: *service
     profiles: [observability]
     image: quay.io/prometheuscommunity/postgres-exporter:v0.17.1
     environment:
@@ -243,6 +271,7 @@ services:
         condition: service_completed_successfully
 
   prometheus:
+    <<: *service
     profiles: [observability]
     image: prom/prometheus:v3.5.0
     command:
@@ -257,6 +286,7 @@ services:
       - prometheus-data:/prometheus
 
   alertmanager:
+    <<: *service
     profiles: [observability]
     image: prom/alertmanager:v0.28.1
     command:
@@ -272,6 +302,7 @@ services:
         condition: service_completed_successfully
 
   loki:
+    <<: *service
     profiles: [observability]
     image: grafana/loki:3.5.3
     command: ["-config.file=/etc/loki/loki.yml"]
@@ -280,6 +311,7 @@ services:
       - loki-data:/loki
 
   tempo:
+    <<: *service
     profiles: [observability]
     image: grafana/tempo:2.8.2
     command: ["-config.file=/etc/tempo/tempo.yml"]
@@ -292,6 +324,7 @@ services:
           mode: 01777
 
   otel-collector:
+    <<: *service
     profiles: [observability]
     image: otel/opentelemetry-collector:0.132.0
     command: ["--config=/etc/otelcol/config.yml"]
@@ -301,6 +334,7 @@ services:
       - tempo
 
   grafana:
+    <<: *service
     profiles: [observability]
     image: grafana/grafana:12.1.1
     environment:
@@ -322,6 +356,7 @@ services:
 
   # -------------------------------------------------------------------------- langfuse
   langfuse-postgres:
+    <<: *service
     profiles: [langfuse]
     image: pgvector/pgvector:pg17
     environment:
@@ -339,6 +374,7 @@ services:
       retries: 20
 
   langfuse-redis:
+    <<: *service
     profiles: [langfuse]
     image: redis:7.4-alpine
     command:
@@ -356,6 +392,7 @@ services:
       REDIS_PASSWORD: ${LANGFUSE_REDIS_PASSWORD:-langfuse-redis-local-dev}
 
   langfuse-clickhouse:
+    <<: *service
     profiles: [langfuse]
     image: clickhouse/clickhouse-server:26.3.62.3
     user: "101:101"
@@ -374,8 +411,9 @@ services:
       start_period: 5s
 
   langfuse-minio:
+    <<: *service
     profiles: [langfuse]
-    image: cgr.dev/chainguard/minio:latest
+    image: cgr.dev/chainguard/minio@sha256:c20251e189233dc49ed79646784d8ffa01ce5571f9a77754d2a53af0447ab904
     entrypoint: sh
     command: -c 'mkdir -p /data/langfuse && minio server --address ":9000" --console-address ":9001" /data'
     environment:
@@ -390,8 +428,9 @@ services:
       retries: 10
 
   langfuse-worker:
+    <<: *service
     profiles: [langfuse]
-    image: docker.langfuse.com/langfuse/langfuse-worker:${LANGFUSE_IMAGE_TAG:-4}
+    image: docker.langfuse.com/langfuse/langfuse-worker:${LANGFUSE_IMAGE_TAG:-4.101.0}
     environment: *langfuse-env
     depends_on: &langfuse-deps
       langfuse-postgres:
@@ -404,8 +443,9 @@ services:
         condition: service_healthy
 
   langfuse-web:
+    <<: *service
     profiles: [langfuse]
-    image: docker.langfuse.com/langfuse/langfuse:${LANGFUSE_IMAGE_TAG:-4}
+    image: docker.langfuse.com/langfuse/langfuse:${LANGFUSE_IMAGE_TAG:-4.101.0}
     environment:
       <<: *langfuse-env
       NEXTAUTH_SECRET: ${LANGFUSE_NEXTAUTH_SECRET:-sentinel-local-dev-nextauth-secret}

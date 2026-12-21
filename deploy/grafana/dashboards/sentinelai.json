@@ -31,7 +31,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(increase(sentinel_incidents_detected_total[24h]))",
+          "expr": "round(sum(increase(sentinel_incidents_detected_total[24h])))",
           "legendFormat": "__auto",
           "datasource": {
             "type": "prometheus",
@@ -41,7 +41,9 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "0"
         },
         "overrides": []
       },
@@ -52,7 +54,8 @@
           ]
         },
         "colorMode": "value"
-      }
+      },
+      "description": "Approximate: Prometheus misses the first event after a restart. The SentinelAI dashboard counts from the database."
     },
     {
       "id": 2,
@@ -71,7 +74,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(increase(sentinel_recovery_verifications_total{outcome=\"recovered\"}[24h]))",
+          "expr": "round(sum(increase(sentinel_recovery_verifications_total{outcome=\"recovered\"}[24h])))",
           "legendFormat": "__auto",
           "datasource": {
             "type": "prometheus",
@@ -81,7 +84,9 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "0"
         },
         "overrides": []
       },
@@ -92,7 +97,8 @@
           ]
         },
         "colorMode": "value"
-      }
+      },
+      "description": "Approximate: Prometheus misses the first event after a restart. The SentinelAI dashboard counts from the database."
     },
     {
       "id": 3,
@@ -111,7 +117,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (decision) (increase(sentinel_approval_decisions_total[24h]))",
+          "expr": "round(sum by (decision) (increase(sentinel_approval_decisions_total[24h])))",
           "legendFormat": "{{decision}}",
           "datasource": {
             "type": "prometheus",
@@ -121,7 +127,9 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "0"
         },
         "overrides": []
       },
@@ -132,7 +140,8 @@
           ]
         },
         "colorMode": "value"
-      }
+      },
+      "description": "Approximate: Prometheus misses the first event after a restart. The SentinelAI dashboard counts from the database."
     },
     {
       "id": 4,
@@ -151,7 +160,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(increase(sentinel_workflow_node_failures_total[24h]))",
+          "expr": "round(sum(increase(sentinel_workflow_node_failures_total[24h])))",
           "legendFormat": "__auto",
           "datasource": {
             "type": "prometheus",
@@ -161,7 +170,9 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "0"
         },
         "overrides": []
       },
